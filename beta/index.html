@@ -728,14 +728,9 @@ document.addEventListener('wheel',e=>{
 },{passive:true});
 
 document.getElementById('play').onclick=()=>{
+ alert('BLOCKBOUND BUTTON WORKS!');
  started=true;
  overlay.style.display='none';
- msg.textContent='Loading world...';
-
- requestAnimationFrame(()=>{
-  canvas.requestPointerLock?.();
-  msg.textContent='World ready! Click to play.';
- });
 };
 
 let last=performance.now();
