@@ -506,25 +506,71 @@ function collide(x,y,z){
 }
 
 function update(dt){
- let f=(keys.KeyW?1:0)-(keys.KeyS?1:0);
- let s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+function update(dt){
+ const f=(keys.KeyW?1:0)-(keys.KeyS?1:0);
+ const s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
  const mag=Math.hypot(f,s)||1;
- f/=mag;s/=mag;
+
+ const forward=f/mag;
+ const side=s/mag;
 
  const speed=5.5*(keys.ShiftLeft?1.35:1);
- const dx=(Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*speed*dt;
- const dz=(Math.cos(player.yaw)*f-Math.sin(player.yaw)*s)*speed*dt;
+ const dx=(Math.sin(player.yaw)*forward+
+           Math.cos(player.yaw)*side)*speed*dt;
+ const dz=(Math.cos(player.yaw)*forward-
+           Math.sin(player.yaw)*side)*speed*dt;
 
- if(!collide(player.x+dx,player.y,player.z))player.x+=dx;
- if(!collide(player.x,player.y,player.z+dz))player.z+=dz;
+ if(!collide(player.x+dx,player.y,player.z))
+  player.x+=dx;
 
- player.vy-=19*dt;
+ if(!collide(player.x,player.y,player.z+dz))
+  player.z+=dz;
+
+ // Detect water around the player's body.
+ const swimming=
+  get(Math.floor(player.x),Math.floor(player.y+.5),
+      Math.floor(player.z))===6 ||
+  get(Math.floor(player.x),Math.floor(player.y+1),
+      Math.floor(player.z))===6;
+
+ if(swimming){
+  const diving=keys.ControlLeft||keys.ControlRight;
+
+  if(keys.Space&&!diving){
+   player.vy=3.4;
+  }else if(diving&&!keys.Space){
+   player.vy=-3.4;
+  }else{
+   player.vy=0;
+  }
+
+  player.ground=false;
+ }else{
+  player.vy-=19*dt;
+ }
+
  const nextY=player.y+player.vy*dt;
 
- if(player.vy<=0&&solid(player.x,nextY-.06,player.z)){
+ if(!swimming&&player.vy<=0&&
+    solid(player.x,nextY-.06,player.z)){
   player.y=Math.floor(nextY)+1.001;
   player.vy=0;
   player.ground=true;
+ }else{
+  player.y=nextY;
+  player.ground=false;
+ }
+
+ if(player.y<0){
+  player.x=spawnX+.5;
+  player.z=spawnZ+.5;
+  player.y=spawnHeight+1.01;
+  player.vy=0;
+ }
+
+ player.x=Math.max(1,Math.min(SIZE-2,player.x));
+ player.z=Math.max(1,Math.min(SIZE-2,player.z));
+}
  }else{
   player.y=nextY;
   player.ground=false;
