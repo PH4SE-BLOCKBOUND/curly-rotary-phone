@@ -151,7 +151,26 @@ h1 span {display:block;color:#d9f4ff;-webkit-text-stroke:1px #ffffff}
 .primary {background:linear-gradient(110deg,#8650ff,#5d42dc)}
 .secondary {border:1px solid #ffffffaa;background:#183a2b88}
 .primary:hover,.secondary:hover {transform:translateY(-3px)}
+.beta-button {
+  background: linear-gradient(120deg, #42eaff, #955bff);
+  color: #090817;
+  font-weight: 900;
+  font-size: 1.15rem;
+  padding: 18px 32px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 12px #42eaff, 0 0 30px #955bff;
+  animation: betaGlow 2s infinite alternate;
+  transform: scale(1.08);
+}
 
+@keyframes betaGlow {
+  from { box-shadow: 0 0 10px #42eaff, 0 0 20px #955bff; }
+  to { box-shadow: 0 0 25px #42eaff, 0 0 45px #955bff; }
+}
+
+.beta-button:hover {
+  transform: scale(1.15);
+}
 /* VOXEL ISLAND */
 .scene {
   position:absolute;right:-2%;top:50%;width:68%;height:720px;
