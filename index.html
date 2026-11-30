@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BLOCKBOUND | Your World. Your Rules.</title>
-<style>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet"><style>
 :root {
   --cyan:#55eaff;
   --purple:#955bff;
@@ -407,6 +407,27 @@ footer strong {color:#e5f4e1}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+.beta-live-badge {
+  display: inline-block;
+  margin-bottom: 16px;
+  padding: 9px 16px;
+  border: 1px solid #42eaff;
+  border-radius: 30px;
+  background: rgba(9, 8, 23, 0.85);
+  color: #42eaff;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-shadow: 0 0 10px #42eaff;
+  box-shadow: 0 0 15px #42eaff;
+  animation: livePulse 1.5s infinite alternate;
+}
+
+@keyframes livePulse {
+  from { box-shadow: 0 0 8px #42eaff; }
+  to { box-shadow: 0 0 22px #42eaff, 0 0 35px #955bff; }
+}  
 </style>
 </head>
 <body>
@@ -449,6 +470,7 @@ footer strong {color:#e5f4e1}
     </div>
     <h1>BUILD.<span>EXPLORE.</span>DISCOVER.</h1>
     <p>An original voxel sandbox adventure. Explore endless landscapes, build incredible creations, discover mysterious places, and uncover the secrets hidden inside your world.</p>
+    <div class="beta-live-badge">● BETA LIVE</div>
     <div class="buttons">
       <a href="#world" class="button primary">EXPLORE THE WORLD</a>
       <a href="/curly-rotary-phone/beta/" class="button beta-button">PLAY THE BETA</a>
