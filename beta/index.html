@@ -730,7 +730,12 @@ document.addEventListener('wheel',e=>{
 document.getElementById('play').onclick=()=>{
  started=true;
  overlay.style.display='none';
- canvas.requestPointerLock?.();
+ msg.textContent='Loading world...';
+
+ requestAnimationFrame(()=>{
+  canvas.requestPointerLock?.();
+  msg.textContent='World ready! Click to play.';
+ });
 };
 
 let last=performance.now();
