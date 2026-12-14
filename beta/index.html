@@ -1,754 +1,478 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BLOCKBOUND | Beta 0.4</title>
+<title>BLOCKBOUND | Beta 1.3 Prototype</title>
+<link rel="icon" href="data:,">
 <style>
+:root{--cyan:#55eaff;--panel:rgba(12,18,27,.9)}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#80c9ef;font-family:Arial,sans-serif;color:white}
-canvas{display:block;width:100vw;height:100vh}
-#hud{position:fixed;inset:0;pointer-events:none}
-#logo{position:absolute;top:13px;left:16px;font-size:23px;font-weight:900;letter-spacing:3px;text-shadow:2px 2px #1c3038}
-#logo small{display:block;font-size:10px;letter-spacing:1.5px;color:#e6faff}
-#help{position:absolute;right:13px;top:13px;padding:10px 12px;border:1px solid #ffffff66;border-radius:7px;background:#10212bd9;text-align:right;font-size:12px;line-height:1.55}
-#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:23px;text-shadow:1px 1px #000}
-#bar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:6px;background:#101820df;border:2px solid #e2f8ff88;border-radius:8px}
-.slot{width:53px;height:54px;background:#263943ed;border:2px solid #82969c;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:10px;position:relative}
-.slot.sel{border:3px solid white;box-shadow:0 0 0 2px #43dce9}
-.sw{width:24px;height:24px;margin-bottom:3px;border:2px solid #0005}
-.num{position:absolute;top:2px;left:4px}
-#msg{position:absolute;bottom:89px;left:50%;transform:translateX(-50%);background:#10212bd9;border-radius:5px;padding:7px 12px;font-size:13px;white-space:nowrap}
-#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#071827bd;z-index:4}
-#panel{width:min(490px,calc(100% - 30px));padding:26px;background:#142c39;border:2px solid #52d5e2;border-radius:12px;text-align:center;box-shadow:0 15px 55px #0009}
-#panel h1{font-size:37px;letter-spacing:4px;margin:0}
-#panel p{line-height:1.5;color:#d7e9ed}
-button{border:0;border-radius:7px;padding:13px 29px;background:#50d6df;color:#09232a;font-weight:900;font-size:16px;cursor:pointer}
-#loading{font-size:12px;color:#8feef5;margin-top:12px}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#83b9d7;font-family:Arial,sans-serif}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 4px #000}
+#brand{position:absolute;top:18px;left:20px;font-weight:900;letter-spacing:3px;font-size:22px}
+#brand small{display:block;font-size:10px;letter-spacing:2px;color:var(--cyan);margin-top:4px}
+#help{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:22px 28px;background:var(--panel);border:1px solid #6a8ca0;border-radius:8px;text-align:center;width:min(440px,90vw);line-height:1.6;box-shadow:0 12px 40px #0008}
+#help strong{font-size:24px;letter-spacing:3px;color:var(--cyan)}
+#help button{pointer-events:auto;background:linear-gradient(#45e6ff,#168cae);border:2px solid #b7f7ff;border-bottom:5px solid #07506c;color:#07131a;font-weight:900;padding:12px 24px;border-radius:5px;cursor:pointer;letter-spacing:1px;margin-top:12px}
+#crosshair{position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%)}
+#crosshair:before,#crosshair:after{content:"";position:absolute;background:white;box-shadow:0 1px 3px #000}
+#crosshair:before{width:2px;height:16px;left:7px}
+#crosshair:after{height:2px;width:16px;top:7px}
+#bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;font-size:12px;color:#fff;white-space:nowrap}
+#status{position:absolute;right:18px;top:18px;text-align:right;font-size:12px;color:#d9faff}
+#toast{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);font-size:13px;color:#fff}
+#hotbar{position:absolute;bottom:45px;left:50%;transform:translateX(-50%);display:flex;gap:4px}
+.slot{width:48px;height:48px;border:2px solid #ffffff80;border-radius:5px;background:#10212bd9;display:grid;place-items:center;position:relative;font-size:10px}
+.slot.selected{border-color:var(--cyan);box-shadow:0 0 0 2px #55eaff66}
+.swatch{width:19px;height:19px;border:1px solid #0008}
+.key{position:absolute;left:4px;top:2px;color:#d4eef2;font-size:9px}
+#error{display:none;position:fixed;inset:0;z-index:5;place-items:center;padding:24px;background:#101820;color:#fff;text-align:center}
+#error div{max-width:560px;padding:24px;border:1px solid #e66;border-radius:8px;background:#271c20;line-height:1.5}
+@media(max-width:600px){#help{font-size:13px}#brand{font-size:17px}#status{font-size:10px}.slot{width:42px;height:44px}#bottom{font-size:10px;bottom:12px}}
 </style>
 </head>
-<body><div style="text-align:center;padding:16px;background:#100e20;border-bottom:1px solid #42eaff66">
-  <a href="https://ph4se-blockbound.github.io/curly-rotary-phone/beta/"
-     style="display:inline-block;padding:13px 26px;border-radius:10px;
-     background:linear-gradient(90deg,#42dff5,#955bff);
-     color:#090817;text-decoration:none;font-weight:bold;letter-spacing:2px">
-    ▶ PLAY THE BLOCKBOUND BETA
-  </a>
-</div>
-<canvas id="gl"></canvas>
-
+<body>
 <div id="hud">
- <div id="logo">BLOCKBOUND<small>BETA 0.4 • WORLD OVERHAUL</small></div>
- <div id="help">
- WASD move · Mouse look<br>
- Left click mine · Right click place<br>
- 1–6 select block · Space jump<br>
- Shift sprint · Esc release mouse
- </div>
- <div id="cross">+</div>
- <div id="msg">Welcome to BLOCKBOUND.</div>
- <div id="bar"></div>
+  <div id="brand">BLOCKBOUND<small>BETA 1.3 · WORLD PROTOTYPE</small></div>
+  <div id="status">WASD MOVE · SPACE JUMP<br>SHIFT SPRINT · LEFT MINE · RIGHT PLACE · ESC RELEASE</div>
+  <div id="crosshair"></div>
+  <div id="hotbar" aria-label="Block selection"></div>
+  <div id="bottom">WASD move · Mouse look · Space jump · Shift sprint · Esc unlock mouse</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>Desktop controls: WASD · Mouse · Space · Shift<br>Left click mine · Right click place · 1–6 select blocks</small></div>
 </div>
-
-<div id="overlay">
- <div id="panel">
-  <h1>BLOCKBOUND</h1>
-  <div style="color:#62e5ee;letter-spacing:3px;font-weight:bold">BETA 0.4</div>
-  <p>A new world awaits. Explore mountains, forests, valleys, rivers and underground caves.</p>
-  <p><b>WASD</b> move · <b>Mouse</b> look · <b>Space</b> jump<br>
-  <b>Left click</b> mine · <b>Right click</b> place</p>
-  <button id="play">ENTER WORLD</button>
-  <div id="loading">Generating your world...</div>
- </div>
-</div>
-
-<script>
-(()=>{
-const canvas=document.getElementById('gl');
-const gl=canvas.getContext('webgl',{antialias:false,alpha:false});
-const overlay=document.getElementById('overlay');
-const msg=document.getElementById('msg');
-
-if(!gl){
- document.getElementById('panel').innerHTML=
- '<h1>BLOCKBOUND</h1><p>WebGL could not start. Try enabling hardware acceleration in Chrome.</p>';
- return;
+<div id="error"><div><strong>BLOCKBOUND could not start.</strong><p id="errorText"></p><small>Check your internet connection and use a modern browser with WebGL enabled.</small></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+const errorScreen=document.querySelector('#error');
+const errorText=document.querySelector('#errorText');
+function showError(error){
+  console.error(error);
+  errorText.textContent=error instanceof Error?error.message:String(error);
+  errorScreen.style.display='grid';
 }
+window.addEventListener('error',event=>showError(event.error||event.message));
+window.addEventListener('unhandledrejection',event=>showError(event.reason));
 
-// --------------------------------------------------
-// RENDERER
-// --------------------------------------------------
+async function startGame(){
+try{
+  const [THREE,controlsModule]=await Promise.all([
+    import('three'),
+    import('three/addons/controls/PointerLockControls.js')
+  ]);
+  const {PointerLockControls}=controlsModule;
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x91c7e5);
+  scene.fog=new THREE.Fog(0x91c7e5,34,94);
+  const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);
+  const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
 
-const vs=`
-attribute vec3 aPos;
-attribute vec3 aColor;
-attribute vec2 aUV;
-uniform mat4 uVP;
-varying vec3 vColor;
-varying vec2 vUV;
-void main(){
- gl_Position=uVP*vec4(aPos,1.0);
- vColor=aColor;
- vUV=aUV;
-}`;
+  scene.add(new THREE.HemisphereLight(0xcceeff,0x596044,1.7));
+  const sun=new THREE.DirectionalLight(0xfff1d4,2.1);
+  sun.position.set(-25,45,20);
+  sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-38;
+  sun.shadow.camera.right=38;
+  sun.shadow.camera.top=38;
+  sun.shadow.camera.bottom=-38;
+  sun.shadow.camera.near=1;
+  sun.shadow.camera.far=100;
+  sun.shadow.bias=-.0002;
+  scene.add(sun);
 
-const fs=`
-precision mediump float;
-varying vec3 vColor;
-varying vec2 vUV;
-float hash(vec2 p){
- return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
-}
-void main(){
- vec2 cell=floor(vUV*16.0);
- float grain=hash(cell+floor(vColor.xy*91.0));
- float fleck=step(0.93,grain);
- float shade=mix(0.91,1.10,grain);
- vec3 tex=vColor*shade;
- tex=mix(tex,tex*vec3(1.08,1.05,0.93),fleck*0.30);
- gl_FragColor=vec4(tex,1.0);
-}`;
+  const controls=new PointerLockControls(camera,document.body);
+  const help=document.querySelector('#help');
+  document.querySelector('#start').addEventListener('click',()=>controls.lock());
+  controls.addEventListener('lock',()=>{help.style.display='none'});
+  controls.addEventListener('unlock',()=>{help.style.display='block'});
 
-function shader(type,source){
- const s=gl.createShader(type);
- gl.shaderSource(s,source);
- gl.compileShader(s);
- if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))
-  throw Error(gl.getShaderInfoLog(s));
- return s;
-}
+  function makeTexture(name,base,detailA,detailB){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=16;
+    const context=canvas.getContext('2d',{alpha:false});
+    context.fillStyle=base;
+    context.fillRect(0,0,16,16);
+    let seed=[...name].reduce((value,char)=>(value*33+char.charCodeAt(0))>>>0,5381);
+    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+    for(let i=0;i<64;i++){
+      context.fillStyle=random()>.5?detailA:detailB;
+      context.fillRect(Math.floor(random()*16),Math.floor(random()*16),1+Math.floor(random()*3),1+Math.floor(random()*2));
+    }
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.magFilter=THREE.NearestFilter;
+    texture.minFilter=THREE.NearestMipmapNearestFilter;
+    texture.colorSpace=THREE.SRGBColorSpace;
+    return texture;
+  }
+  const material=(name,base,a,b)=>new THREE.MeshLambertMaterial({map:makeTexture(name,base,a,b)});
+  const mats={
+    grass:material('grass','#568d3e','#70a84b','#477b35'),
+    dirt:material('dirt','#805333','#96633c','#69452f'),
+    stone:material('stone','#858982','#a0a39c','#70746f'),
+    wood:material('wood','#81552e','#a07140','#684322'),
+    leaves:material('leaves','#376f36','#4d8b3d','#285b30'),
+    sand:material('sand','#d6c27c','#e6d493','#c4ad69'),
+    plank:material('plank','#a87843','#bd9155','#80572f')
+  };
+  const grassSide=material('grass-side','#805333','#96633c','#69452f');
+  const grassMaterials=[grassSide,grassSide,mats.grass,grassSide,grassSide,grassSide];
+  const cubeGeometry=new THREE.BoxGeometry(1,1,1);
+  const world=new Map();
+  const worldSize=44;
+  const seaLevel=2.4;
+  const waterLine=2.25;
+  const blockNames=['Grass','Dirt','Stone','Wood','Leaves','Sand'];
+  const blockKeys=['grass','dirt','stone','wood','leaves','sand'];
+  const blockColors=['#568d3e','#805333','#858982','#81552e','#376f36','#d6c27c'];
+  const blockMeshes=[];
+  const cellsByType=new Map();
+  let selectedBlock=0;
+  const hotbar=document.querySelector('#hotbar');
+  const toast=document.querySelector('#toast');
+  let toastTimer=0;
+  function notify(text){toast.textContent=text;toastTimer=2.5}
 
-const program=gl.createProgram();
-gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));
-gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));
-gl.linkProgram(program);
-
-if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
- throw Error(gl.getProgramInfoLog(program));
-}
-
-gl.useProgram(program);
-
-const aPos=gl.getAttribLocation(program,'aPos');
-const aColor=gl.getAttribLocation(program,'aColor');
-const aUV=gl.getAttribLocation(program,'aUV');
-const uVP=gl.getUniformLocation(program,'uVP');
-
-gl.enable(gl.DEPTH_TEST);
-gl.disable(gl.CULL_FACE);
-
-// --------------------------------------------------
-// BLOCK MATERIALS
-// --------------------------------------------------
-
-const materials=[
- [[.48,.76,.27],[.32,.55,.19]], // grass
- [[.59,.37,.22],[.43,.26,.14]], // dirt
- [[.58,.63,.66],[.42,.47,.50]], // stone
- [[.66,.45,.24],[.43,.29,.15]], // wood
- [[.23,.58,.28],[.15,.40,.20]], // leaves
- [[.18,.83,.91],[.08,.48,.60]], // crystal
- [[.20,.56,.82],[.12,.37,.65]], // water
- [[.91,.94,.98],[.68,.74,.82]], // snow
- [[.82,.73,.48],[.68,.56,.34]]  // sand
-];
-
-const names=['Grass','Dirt','Stone','Wood','Leaves','Crystal'];
-const colors=['#75e34a','#a96a3c','#aebbc4','#d18a3d','#35b95a','#32eaff'];
-const bar=document.getElementById('bar');
-let selected=0;
-
-names.forEach((name,i)=>{
- const e=document.createElement('div');
- e.className='slot'+(!i?' sel':'');
- e.innerHTML=`<span class="num">${i+1}</span><div class="sw" style="background:${colors[i]}"></div>${name}`;
- bar.appendChild(e);
-});
-
-function choose(n){
- selected=(n+6)%6;
- [...bar.children].forEach((e,i)=>e.classList.toggle('sel',i===selected));
- msg.textContent='Selected: '+names[selected];
-}
-
-// --------------------------------------------------
-// WORLD GENERATION
-// --------------------------------------------------
-
-const SIZE=72;
-const MAX_HEIGHT=42;
-const SEA=7;
-const world=new Map();
-const key=(x,y,z)=>x+','+y+','+z;
-
-function put(x,y,z,type){
- if(x<0||z<0||x>=SIZE||z>=SIZE||y<0||y>MAX_HEIGHT)return;
- const k=key(x,y,z);
- if(type===null)world.delete(k);
- else world.set(k,type);
-}
-
-function get(x,y,z){
- return world.has(key(x,y,z))?world.get(key(x,y,z)):null;
-}
-
-// Deterministic noise keeps the landscape stable.
-function hash2(x,z){
- let n=Math.sin(x*127.1+z*311.7+17421)*43758.5453;
- return n-Math.floor(n);
-}
-
-function smooth(t){return t*t*(3-2*t)}
-function lerp(a,b,t){return a+(b-a)*t}
-
-function noise2(x,z){
- const ix=Math.floor(x),iz=Math.floor(z);
- const fx=smooth(x-ix),fz=smooth(z-iz);
- const a=hash2(ix,iz);
- const b=hash2(ix+1,iz);
- const c=hash2(ix,iz+1);
- const d=hash2(ix+1,iz+1);
- return lerp(lerp(a,b,fx),lerp(c,d,fx),fz);
-}
-
-function fbm(x,z){
- let total=0,amp=.5,freq=1,norm=0;
- for(let i=0;i<5;i++){
-  total+=noise2(x*freq,z*freq)*amp;
-  norm+=amp;
-  amp*=.5;
-  freq*=2;
- }
- return total/norm;
-}
-
-function ridge(x,z){
- const n=noise2(x,z)*2-1;
- return 1-Math.abs(n);
-}
-
-// A separate mountain mask creates broad mountain regions.
-function terrainHeight(x,z){
- const broad=fbm(x*.018,z*.018);
- const hills=fbm(x*.055,z*.055);
- const mountainMask=smooth(Math.max(0,Math.min(1,(broad-.40)*3.2)));
- const ridges=Math.pow(ridge(x*.035,z*.035),1.7);
- const detail=fbm(x*.13,z*.13);
-
- let h=5+broad*7+hills*5+detail*2;
- h+=mountainMask*ridges*23;
- return Math.max(3,Math.min(37,Math.floor(h)));
-}
-
-// 3D cave noise.
-function hash3(x,y,z){
- let n=Math.sin(x*127.1+y*311.7+z*74.7+17421)*43758.5453;
- return n-Math.floor(n);
-}
-
-function noise3(x,y,z){
- const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z);
- const fx=smooth(x-ix),fy=smooth(y-iy),fz=smooth(z-iz);
-
- const a=lerp(hash3(ix,iy,iz),hash3(ix+1,iy,iz),fx);
- const b=lerp(hash3(ix,iy+1,iz),hash3(ix+1,iy+1,iz),fx);
- const c=lerp(hash3(ix,iy,iz+1),hash3(ix+1,iy,iz+1),fx);
- const d=lerp(hash3(ix,iy+1,iz+1),hash3(ix+1,iy+1,iz+1),fx);
-
- return lerp(lerp(a,b,fy),lerp(c,d,fy),fz);
-}
-
-function caveNoise(x,y,z){
- return noise3(x*.075,y*.105,z*.075);
-}
-
-// River route.
-function riverCenter(x){
- return 38+Math.sin(x*.105)*8+Math.sin(x*.035)*5;
-}
-
-msg.textContent='Generating mountains and valleys...';
-
-for(let x=0;x<SIZE;x++){
- for(let z=0;z<SIZE;z++){
-
-  let h=terrainHeight(x,z);
-
-  // Carve a winding river valley.
-  const distance=Math.abs(z-riverCenter(x));
-  const river=distance<2.5;
-
-  if(river)h=Math.min(h,5+Math.floor(distance*.5));
-
-  // Underground layers and cave carving.
-  for(let y=0;y<=h;y++){
-   let cave=false;
-
-   if(y>3&&y<h-3){
-    const n=caveNoise(x,y,z);
-    const tunnel=noise3(x*.045,y*.065,z*.045);
-    cave=n>.73&&tunnel>.39;
-   }
-
-   if(cave)continue;
-
-   let type;
-   if(y===h){
-    if(h>23)type=7; // snowy mountain caps
-    else if(h<=SEA+1)type=8;
-    else type=0;
-   }else if(y>=h-3){
-    type=1;
-   }else{
-    type=2;
-   }
-
-   put(x,y,z,type);
+  blockNames.forEach((name,index)=>{
+    const slot=document.createElement('div');
+    slot.className='slot'+(index===0?' selected':'');
+    slot.setAttribute('aria-label',`${index+1}: ${name}`);
+    slot.innerHTML=`<span class="key">${index+1}</span><span class="swatch" style="background:${blockColors[index]}"></span>`;
+    hotbar.appendChild(slot);
+  });
+  function selectBlock(index){
+    selectedBlock=(index+blockNames.length)%blockNames.length;
+    [...hotbar.children].forEach((slot,i)=>slot.classList.toggle('selected',i===selectedBlock));
+    notify(`Selected ${blockNames[selectedBlock]}`);
   }
 
-  // Fill low areas with water.
-  if(h<SEA){
-   for(let y=h+1;y<=SEA;y++)put(x,y,z,6);
+  const cellKey=(x,y,z)=>`${x},${y},${z}`;
+  function setBlock(x,y,z,type){
+    const key=cellKey(x,y,z);
+    if(type===null)world.delete(key);
+    else world.set(key,{x,y,z,type});
+  }
+  function blockAt(x,y,z){return world.get(cellKey(x,y,z))||null}
+  function hash2(x,z){
+    const value=Math.sin(x*127.1+z*311.7+17421)*43758.5453;
+    return value-Math.floor(value);
+  }
+  function smooth(t){return t*t*(3-2*t)}
+  function lerp(a,b,t){return a+(b-a)*t}
+  function noise2(x,z){
+    const ix=Math.floor(x),iz=Math.floor(z);
+    const fx=smooth(x-ix),fz=smooth(z-iz);
+    const a=hash2(ix,iz),b=hash2(ix+1,iz),c=hash2(ix,iz+1),d=hash2(ix+1,iz+1);
+    return lerp(lerp(a,b,fx),lerp(c,d,fx),fz);
+  }
+  function fbm(x,z){
+    let total=0,amplitude=.5,frequency=1,normalizer=0;
+    for(let octave=0;octave<4;octave++){
+      total+=noise2(x*frequency,z*frequency)*amplitude;
+      normalizer+=amplitude;
+      amplitude*=.5;
+      frequency*=2;
+    }
+    return total/normalizer;
+  }
+  function terrainHeight(x,z){
+    const broad=fbm(x*.035+80,z*.035+30);
+    const hills=fbm(x*.11,z*.11);
+    const detail=fbm(x*.28+19,z*.28+73);
+    const mountain=Math.max(0,Math.min(1,(broad-.48)*3));
+    const ridge=1-Math.abs(noise2(x*.045+300,z*.045+100)*2-1);
+    return Math.max(2,Math.min(18,Math.floor(4+broad*4+hills*4+detail+mountain*Math.pow(ridge,1.4)*12)));
+  }
+  function riverCenter(x){return 9+Math.sin(x*.12)*5+Math.sin(x*.035)*3}
+  function isRiver(x,z){return Math.abs(z-riverCenter(x))<1.35}
+  function addTree(x,z,ground){
+    if(ground<=seaLevel||ground>12||Math.abs(x)<4&&Math.abs(z-8)<5||isRiver(x,z))return;
+    const trunkHeight=3+Math.floor(hash2(x+50,z+90)*2);
+    for(let y=1;y<=trunkHeight;y++)setBlock(x,ground+y,z,'wood');
+    for(let dy=-1;dy<=2;dy++){
+      const radius=dy===2?1:2;
+      for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++){
+        if(Math.abs(dx)+Math.abs(dz)>radius+1)continue;
+        if(!blockAt(x+dx,ground+trunkHeight+dy,z+dz))
+          setBlock(x+dx,ground+trunkHeight+dy,z+dz,'leaves');
+      }
+    }
+  }
+  function generateWorld(){
+    const half=worldSize/2;
+    for(let x=-half;x<half;x++)for(let z=-half;z<half;z++){
+      let top=terrainHeight(x,z);
+      if(isRiver(x,z))top=Math.min(top,Math.floor(seaLevel)-1);
+      for(let y=0;y<=top;y++){
+        let type;
+        if(y===top)type=top<=seaLevel+1?'sand':'grass';
+        else if(y>=top-3)type='dirt';
+        else type='stone';
+        setBlock(x,y,z,type);
+      }
+      if(top>seaLevel+1&&noise2(x*.17+200,z*.17+200)>.7&&hash2(x*3,z*7)>.74)
+        addTree(x,z,top);
+    }
+    const spawnX=0,spawnZ=8,spawnTop=terrainHeight(spawnX,spawnZ);
+    for(let x=spawnX-2;x<=spawnX+2;x++)for(let z=spawnZ-2;z<=spawnZ+2;z++){
+      const top=terrainHeight(x,z);
+      for(let y=top+1;y<=top+8;y++)setBlock(x,y,z,null);
+      for(let y=0;y<=spawnTop;y++)
+        setBlock(x,y,z,y===spawnTop?'grass':y>=spawnTop-3?'dirt':'stone');
+    }
+    return {x:spawnX+.5,z:spawnZ+.5,top:spawnTop};
+  }
+  const spawn=generateWorld();
+
+  const waterGeometry=new THREE.PlaneGeometry(80,80,1,1);
+  const waterMaterial=new THREE.MeshPhongMaterial({
+    color:0x3d9fbd,transparent:true,opacity:.58,shininess:85,depthWrite:false,side:THREE.DoubleSide
+  });
+  const water=new THREE.Mesh(waterGeometry,waterMaterial);
+  water.rotation.x=-Math.PI/2;
+  water.position.set(0,waterLine,0);
+  water.renderOrder=2;
+  scene.add(water);
+
+  const mountainMaterial=new THREE.MeshLambertMaterial({color:0x82988f});
+  const snowMaterial=new THREE.MeshLambertMaterial({color:0xdce9e5});
+  for(let i=0;i<16;i++){
+    const x=(i-8)*6,z=-31-(i%3)*5,height=8+(i*7%9);
+    const mountain=new THREE.Mesh(cubeGeometry,mountainMaterial);
+    mountain.scale.set(7,height,7);
+    mountain.position.set(x,height/2-.5,z);
+    mountain.castShadow=true;
+    mountain.receiveShadow=true;
+    scene.add(mountain);
+    const cap=new THREE.Mesh(cubeGeometry,snowMaterial);
+    cap.scale.set(3,1.5,3);
+    cap.position.set(x,height+.25,z);
+    scene.add(cap);
   }
 
-  // River water.
-  if(river){
-   for(let y=h+1;y<=SEA;y++)put(x,y,z,6);
+  function rebuildBlockMeshes(){
+    for(const mesh of blockMeshes)scene.remove(mesh);
+    blockMeshes.length=0;
+    cellsByType.clear();
+    const grouped=new Map(blockKeys.map(type=>[type,[]]));
+    for(const cell of world.values())grouped.get(cell.type)?.push(cell);
+    for(const type of blockKeys){
+      const cells=grouped.get(type);
+      if(!cells.length)continue;
+      const geometry=cubeGeometry;
+      const blockMaterial=type==='grass'?grassMaterials:mats[type];
+      const mesh=new THREE.InstancedMesh(geometry,blockMaterial,cells.length);
+      mesh.castShadow=true;
+      mesh.receiveShadow=true;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const transform=new THREE.Object3D();
+      cells.forEach((cell,index)=>{
+        transform.position.set(cell.x,cell.y,cell.z);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index,transform.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate=true;
+      mesh.userData.blockType=type;
+      cellsByType.set(type,cells);
+      blockMeshes.push(mesh);
+      scene.add(mesh);
+    }
   }
- }
-}
+  rebuildBlockMeshes();
 
-// --------------------------------------------------
-// FORESTS
-// --------------------------------------------------
+  const player={height:1.75,radius:.27,velocityY:0,onGround:false};
+  camera.position.set(spawn.x,spawn.top+.5+player.height+.02,spawn.z);
+  const clock=new THREE.Clock();
+  const keys=Object.create(null);
+  const raycaster=new THREE.Raycaster();
+  raycaster.far=6;
+  const centerScreen=new THREE.Vector2(0,0);
+  let locked=false;
+  let previousWaterWarning=0;
+  controls.addEventListener('lock',()=>{locked=true});
+  controls.addEventListener('unlock',()=>{locked=false});
 
-function tree(x,z){
- const h=terrainHeight(x,z);
- if(h<=SEA+1||h>22)return;
- if(get(x,h,z)!==0)return;
-
- const trunk=3+Math.floor(hash2(x+50,z+90)*3);
-
- for(let y=1;y<=trunk;y++)put(x,h+y,z,3);
-
- for(let dy=-1;dy<=2;dy++){
-  const radius=dy===2?1:2;
-  for(let dx=-radius;dx<=radius;dx++){
-   for(let dz=-radius;dz<=radius;dz++){
-    if(Math.abs(dx)+Math.abs(dz)>radius+1)continue;
-    const tx=x+dx,tz=z+dz,ty=h+trunk+dy;
-    if(get(tx,ty,tz)===null)put(tx,ty,tz,4);
-   }
+  function solidAt(x,y,z){
+    return blockAt(Math.round(x),Math.floor(y+.5),Math.round(z))!==null;
   }
- }
-}
-
-for(let x=3;x<SIZE-3;x++){
- for(let z=3;z<SIZE-3;z++){
-  const forest=noise2(x*.12+200,z*.12+200);
-  if(forest>.60&&hash2(x*3,z*7)>.77)tree(x,z);
- }
-}
-
-// --------------------------------------------------
-// SPAWN CLEARING
-// --------------------------------------------------
-
-const spawnX=36,spawnZ=36;
-const spawnHeight=terrainHeight(spawnX,spawnZ);
-
-for(let x=spawnX-2;x<=spawnX+2;x++){
- for(let z=spawnZ-2;z<=spawnZ+2;z++){
-  const h=terrainHeight(x,z);
-  for(let y=h+1;y<=h+7;y++)put(x,y,z,null);
- }
-}
-// Make a small flat starting area.
-for(let x=spawnX-2;x<=spawnX+2;x++){
- for(let z=spawnZ-2;z<=spawnZ+2;z++){
-  for(let y=0;y<=spawnHeight;y++){
-   put(x,y,z,y===spawnHeight?0:y>=spawnHeight-3?1:2);
+  function collidesAt(position){
+    const foot=position.y-player.height;
+    const head=position.y-.12;
+    for(const dx of [-player.radius,player.radius])for(const dz of [-player.radius,player.radius]){
+      const x=position.x+dx,z=position.z+dz;
+      if(solidAt(x,foot+.1,z)||solidAt(x,foot+.9,z)||solidAt(x,head,z))return true;
+    }
+    return false;
   }
- }
-}
-
-// --------------------------------------------------
-// VOXEL MESH
-// --------------------------------------------------
-
-const cube=[
- [0,0,0],[1,0,0],[1,1,0],[0,1,0],
- [0,0,1],[1,0,1],[1,1,1],[0,1,1]
-];
-
-const faces=[
- {n:[0,1,0],v:[3,2,6,7],side:0},
- {n:[0,-1,0],v:[0,4,5,1],side:1},
- {n:[1,0,0],v:[1,5,6,2],side:1},
- {n:[-1,0,0],v:[4,0,3,7],side:1},
- {n:[0,0,1],v:[5,4,7,6],side:1},
- {n:[0,0,-1],v:[0,1,2,3],side:1}
-];
-
-const buffer=gl.createBuffer();
-let vertexCount=0;
-
-function rebuild(){
- const out=[];
-
- for(const [k,type] of world){
-  const [x,y,z]=k.split(',').map(Number);
-
-  for(const face of faces){
-   const nx=x+face.n[0];
-   const ny=y+face.n[1];
-   const nz=z+face.n[2];
-   const neighbor=get(nx,ny,nz);
-
-   // Hide faces against solid blocks.
-   if(neighbor!==null&&!(type===6&&neighbor!==6))continue;
-
-   const corners=face.v.map(i=>cube[i]);
-   let pal=materials[type][face.side];
-
-   let light=face.side===0?1.16:
-    (face.n[0]===1||face.n[2]===1?.78:.90);
-
-   if(type===0&&face.side===1)pal=[.43,.29,.16];
-
-   const variation=(hash2(x*13+y*7,z*17+type*5)-.5)*.10;
-   const rgb=pal.map(v=>Math.max(0,Math.min(1,(v+variation)*light)));
-
-   const uv=[[0,0],[1,0],[1,1],[0,1]];
-   const tri=[0,1,2,0,2,3];
-
-   for(const id of tri){
-    const q=corners[id],tex=uv[id];
-    out.push(
-     x+q[0],y+q[1],z+q[2],
-     rgb[0],rgb[1],rgb[2],
-     tex[0],tex[1]
-    );
-   }
+  function findGround(position,fromFoot,toFoot){
+    const minY=Math.max(0,Math.floor(toFoot+.5));
+    const maxY=Math.floor(fromFoot+.5);
+    let highest=null;
+    for(const dx of [-player.radius,player.radius])for(const dz of [-player.radius,player.radius]){
+      const x=Math.round(position.x+dx),z=Math.round(position.z+dz);
+      for(let y=maxY;y>=minY;y--){
+        if(blockAt(x,y,z)){
+          const top=y+.5;
+          if(top<=fromFoot+.06&&(highest===null||top>highest))highest=top;
+          break;
+        }
+      }
+    }
+    return highest;
   }
- }
-
- gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
- gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(out),gl.STATIC_DRAW);
- vertexCount=out.length/8;
-}
-
-msg.textContent='Building voxel landscape...';
-rebuild();
-
-// --------------------------------------------------
-// CAMERA AND PLAYER
-// --------------------------------------------------
-
-function multiply(a,b){
- const o=new Float32Array(16);
- for(let c=0;c<4;c++)for(let r=0;r<4;r++)
-  o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];
- return o;
-}
-
-function projection(fov,aspect,n,f){
- const q=1/Math.tan(fov/2),nf=1/(n-f);
- return new Float32Array([
-  q/aspect,0,0,0,
-  0,q,0,0,
-  0,0,(f+n)*nf,-1,
-  0,0,2*f*n*nf,0
- ]);
-}
-
-function view(pos,yaw,pitch){
- const cy=Math.cos(yaw),sy=Math.sin(yaw);
- const cp=Math.cos(pitch),sp=Math.sin(pitch);
- const fx=sy*cp,fy=sp,fz=cy*cp;
- const rx=cy,rz=-sy;
- const ux=-sy*sp,uy=cp,uz=-cy*sp;
-
- return new Float32Array([
-  rx,ux,-fx,0,
-  0,uy,-fy,0,
-  rz,uz,-fz,0,
-  -(rx*pos[0]+rz*pos[2]),
-  -(ux*pos[0]+uy*pos[1]+uz*pos[2]),
-  fx*pos[0]+fy*pos[1]+fz*pos[2],1
- ]);
-}
-
-const player={
- x:spawnX+.5,
- y:spawnHeight+1.01,
- z:spawnZ+.5,
- yaw:0,
- pitch:0,
- vy:0,
- ground:true
-};
-
-let keys={},started=false,locked=false;
-
-function solid(x,y,z){
- return get(Math.floor(x),Math.floor(y),Math.floor(z))!==null;
-}
-
-function collide(x,y,z){
- const r=.23;
- return (
-  solid(x-r,y+.1,z-r)||solid(x+r,y+.1,z-r)||
-  solid(x-r,y+.1,z+r)||solid(x+r,y+.1,z+r)||
-  solid(x-r,y+1.45,z-r)||solid(x+r,y+1.45,z-r)||
-  solid(x-r,y+1.45,z+r)||solid(x+r,y+1.45,z+r)
- );
-}
-
-function update(dt){
-function update(dt){
- const f=(keys.KeyW?1:0)-(keys.KeyS?1:0);
- const s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
- const mag=Math.hypot(f,s)||1;
-
- const forward=f/mag;
- const side=s/mag;
-
- const speed=5.5*(keys.ShiftLeft?1.35:1);
- const dx=(Math.sin(player.yaw)*forward+
-           Math.cos(player.yaw)*side)*speed*dt;
- const dz=(Math.cos(player.yaw)*forward-
-           Math.sin(player.yaw)*side)*speed*dt;
-
- if(!collide(player.x+dx,player.y,player.z))
-  player.x+=dx;
-
- if(!collide(player.x,player.y,player.z+dz))
-  player.z+=dz;
-
- // Detect water around the player's body.
- const swimming=
-  get(Math.floor(player.x),Math.floor(player.y+.5),
-      Math.floor(player.z))===6 ||
-  get(Math.floor(player.x),Math.floor(player.y+1),
-      Math.floor(player.z))===6;
-
- if(swimming){
-  const diving=keys.ControlLeft||keys.ControlRight;
-
-  if(keys.Space&&!diving){
-   player.vy=3.4;
-  }else if(diving&&!keys.Space){
-   player.vy=-3.4;
-  }else{
-   player.vy=0;
+  function isOverWater(position){
+    const x=Math.round(position.x),z=Math.round(position.z);
+    return (isRiver(x,z)||terrainHeight(x,z)<seaLevel)&&position.y<waterLine+player.height+1;
+  }
+  function updatePlayer(dt){
+    const forwardInput=(keys.KeyW?1:0)-(keys.KeyS?1:0);
+    const sideInput=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+    if(forwardInput||sideInput){
+      const forward=camera.getWorldDirection(new THREE.Vector3());
+      forward.y=0;
+      if(forward.lengthSq()>0)forward.normalize();
+      const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),forward).normalize();
+      const direction=forward.multiplyScalar(forwardInput).add(right.multiplyScalar(sideInput)).normalize();
+      const swimming=isOverWater(camera.position);
+      const speed=(keys.ShiftLeft||keys.ShiftRight?8:5.2)*(swimming?.58:1);
+      const nextX=camera.position.clone();
+      nextX.x+=direction.x*speed*dt;
+      if(!collidesAt(nextX))camera.position.x=nextX.x;
+      const nextZ=camera.position.clone();
+      nextZ.z+=direction.z*speed*dt;
+      if(!collidesAt(nextZ))camera.position.z=nextZ.z;
+    }
+    const swimming=isOverWater(camera.position);
+    const foot=camera.position.y-player.height;
+    if(swimming){
+      player.velocityY+=(keys.Space?10:-7)*dt;
+      player.velocityY=Math.max(-3.2,Math.min(3.2,player.velocityY));
+    }else{
+      if(keys.Space&&player.onGround){player.velocityY=8;player.onGround=false}
+      player.velocityY-=22*dt;
+    }
+    const nextY=camera.position.y+player.velocityY*dt;
+    const nextFoot=nextY-player.height;
+    if(!swimming&&player.velocityY<=0){
+      const ground=findGround(camera.position,foot,nextFoot);
+      if(ground!==null){
+        camera.position.y=ground+player.height;
+        player.velocityY=0;
+        player.onGround=true;
+      }else{
+        camera.position.y=nextY;
+        player.onGround=false;
+      }
+    }else{
+      camera.position.y=nextY;
+      player.onGround=false;
+    }
+    if(!swimming&&player.velocityY>0&&collidesAt(camera.position)){
+      player.velocityY=0;
+      camera.position.y=Math.floor(camera.position.y-player.height)+.5+player.height-.02;
+    }
+    camera.position.x=THREE.MathUtils.clamp(camera.position.x,-worldSize/2+.5,worldSize/2-.5);
+    camera.position.z=THREE.MathUtils.clamp(camera.position.z,-worldSize/2+.5,worldSize/2-.5);
+    if(camera.position.y< -8){
+      camera.position.set(spawn.x,spawn.top+.5+player.height+.02,spawn.z);
+      player.velocityY=0;
+      notify('Returned to the world spawn.');
+    }
+    if(swimming&&performance.now()-previousWaterWarning>7000){
+      notify('Water movement is experimental.');
+      previousWaterWarning=performance.now();
+    }
+  }
+  function intersectBlock(){
+    raycaster.setFromCamera(centerScreen,camera);
+    const intersections=raycaster.intersectObjects(blockMeshes,false);
+    const hit=intersections[0];
+    if(!hit||hit.instanceId===undefined)return null;
+    const type=hit.object.userData.blockType;
+    const cell=cellsByType.get(type)?.[hit.instanceId];
+    if(!cell)return null;
+    return {cell,normal:hit.face.normal.clone(),point:hit.point.clone()};
+  }
+  function mineBlock(){
+    const hit=intersectBlock();
+    if(!hit)return;
+    if(hit.cell.y===0){notify('The world foundation cannot be mined.');return}
+    setBlock(hit.cell.x,hit.cell.y,hit.cell.z,null);
+    rebuildBlockMeshes();
+    notify(`Mined ${hit.cell.type}.`);
+  }
+  function placeBlock(){
+    const hit=intersectBlock();
+    if(!hit)return;
+    const target={
+      x:Math.round(hit.cell.x+hit.normal.x),
+      y:Math.round(hit.cell.y+hit.normal.y),
+      z:Math.round(hit.cell.z+hit.normal.z)
+    };
+    if(target.y<1||target.y>28||Math.abs(target.x)>=worldSize/2||Math.abs(target.z)>=worldSize/2)return;
+    if(blockAt(target.x,target.y,target.z)){notify('That space is occupied.');return}
+    const center=new THREE.Vector3(target.x,target.y,target.z);
+    if(Math.abs(center.x-camera.position.x)<.8&&Math.abs(center.z-camera.position.z)<.8&&
+       center.y>=camera.position.y-player.height-.1&&center.y<=camera.position.y+.1){
+      notify('You cannot place a block inside yourself.');
+      return;
+    }
+    const type=blockKeys[selectedBlock];
+    setBlock(target.x,target.y,target.z,type);
+    rebuildBlockMeshes();
+    notify(`Placed ${blockNames[selectedBlock]}.`);
   }
 
-  player.ground=false;
- }else{
-  player.vy-=19*dt;
- }
+  document.addEventListener('keydown',event=>{
+    keys[event.code]=true;
+    if(['Space','ArrowUp','ArrowDown'].includes(event.code))event.preventDefault();
+    if(event.code.startsWith('Digit')){
+      const digit=Number(event.code.slice(5));
+      if(digit>=1&&digit<=blockNames.length)selectBlock(digit-1);
+    }
+  });
+  document.addEventListener('keyup',event=>{keys[event.code]=false});
+  document.addEventListener('mousedown',event=>{
+    if(!locked)return;
+    if(event.button===0)mineBlock();
+    if(event.button===2)placeBlock();
+  });
+  document.addEventListener('contextmenu',event=>event.preventDefault());
+  document.addEventListener('wheel',event=>{
+    if(locked)selectBlock(selectedBlock+(event.deltaY>0?1:-1));
+  },{passive:true});
+  window.addEventListener('blur',()=>{for(const key of Object.keys(keys))keys[key]=false});
+  window.addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+    renderer.setSize(innerWidth,innerHeight);
+  });
 
- const nextY=player.y+player.vy*dt;
-
- if(!swimming&&player.vy<=0&&
-    solid(player.x,nextY-.06,player.z)){
-  player.y=Math.floor(nextY)+1.001;
-  player.vy=0;
-  player.ground=true;
- }else{
-  player.y=nextY;
-  player.ground=false;
- }
-
- if(player.y<0){
-  player.x=spawnX+.5;
-  player.z=spawnZ+.5;
-  player.y=spawnHeight+1.01;
-  player.vy=0;
- }
-
- player.x=Math.max(1,Math.min(SIZE-2,player.x));
- player.z=Math.max(1,Math.min(SIZE-2,player.z));
+  function animate(){
+    const dt=Math.min(clock.getDelta(),.04);
+    if(locked)updatePlayer(dt);
+    water.position.y=waterLine+Math.sin(performance.now()*.001)*.035;
+    water.material.opacity=.55+Math.sin(performance.now()*.0008)*.035;
+    if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.textContent=''}
+    renderer.render(scene,camera);
+  }
+  renderer.setAnimationLoop(animate);
+}catch(error){
+  showError(error);
 }
- }else{
-  player.y=nextY;
-  player.ground=false;
- }
-
- if(player.y<0){
-  player.x=spawnX+.5;
-  player.z=spawnZ+.5;
-  player.y=spawnHeight+1.01;
-  player.vy=0;
- }
-
- player.x=Math.max(1,Math.min(SIZE-2,player.x));
- player.z=Math.max(1,Math.min(SIZE-2,player.z));
 }
-
-// --------------------------------------------------
-// MINING AND BLOCK PLACING
-// --------------------------------------------------
-
-function hit(){
- const ox=player.x,oy=player.y+1.55,oz=player.z;
- const dx=Math.sin(player.yaw)*Math.cos(player.pitch);
- const dy=Math.sin(player.pitch);
- const dz=Math.cos(player.yaw)*Math.cos(player.pitch);
- let previous=null;
-
- for(let d=.12;d<6;d+=.04){
-  const x=Math.floor(ox+dx*d);
-  const y=Math.floor(oy+dy*d);
-  const z=Math.floor(oz+dz*d);
-  const type=get(x,y,z);
-
-  if(type!==null)return{x,y,z,type,previous};
-  previous={x,y,z};
- }
- return null;
-}
-
-function mine(){
- const b=hit();
- if(!b)return;
- if(b.type===6)return;
- put(b.x,b.y,b.z,null);
- rebuild();
- msg.textContent='Mined block';
-}
-
-function place(){
- const b=hit();
- if(!b||!b.previous)return;
- const q=b.previous;
-
- if(get(q.x,q.y,q.z)!==null)return;
- if(collide(q.x+.5,q.y,q.z+.5))return;
-
- put(q.x,q.y,q.z,selected);
- rebuild();
- msg.textContent='Placed '+names[selected];
-}
-
-// --------------------------------------------------
-// DRAWING
-// --------------------------------------------------
-
-function draw(){
- gl.viewport(0,0,canvas.width,canvas.height);
-
- // Sky color.
- gl.clearColor(.37,.72,.91,1);
- gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-
- gl.useProgram(program);
- gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-
- gl.enableVertexAttribArray(aPos);
- gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,32,0);
-
- gl.enableVertexAttribArray(aColor);
- gl.vertexAttribPointer(aColor,3,gl.FLOAT,false,32,12);
-
- gl.enableVertexAttribArray(aUV);
- gl.vertexAttribPointer(aUV,2,gl.FLOAT,false,32,24);
-
- const vp=multiply(
-  projection(75*Math.PI/180,canvas.width/canvas.height,.1,100),
-  view(
-   [player.x,player.y+1.55,player.z],
-   player.yaw,
-   player.pitch
-  )
- );
-
- gl.uniformMatrix4fv(uVP,false,vp);
- gl.drawArrays(gl.TRIANGLES,0,vertexCount);
-}
-
-function resize(){
- const d=Math.min(devicePixelRatio||1,1.5);
- canvas.width=Math.floor(innerWidth*d);
- canvas.height=Math.floor(innerHeight*d);
-}
-
-addEventListener('resize',resize);
-resize();
-
-// --------------------------------------------------
-// CONTROLS
-// --------------------------------------------------
-
-document.addEventListener('keydown',e=>{
- keys[e.code]=true;
-
- if(e.code.startsWith('Digit')){
-  const n=Number(e.code.slice(5));
-  if(n>=1&&n<=6)choose(n-1);
- }
-
- if(e.code==='Space'&&player.ground){
-  player.vy=7;
-  player.ground=false;
-  e.preventDefault();
- }
-});
-
-document.addEventListener('keyup',e=>keys[e.code]=false);
-
-canvas.addEventListener('click',()=>{
- if(locked)mine();
- else canvas.requestPointerLock?.();
-});
-
-canvas.addEventListener('contextmenu',e=>e.preventDefault());
-
-canvas.addEventListener('mousedown',e=>{
- if(e.button===2&&locked)place();
-});
-
-document.addEventListener('pointerlockchange',()=>{
- locked=document.pointerLockElement===canvas;
- msg.textContent=locked?
-  'Explore the world!':
-  'Click the world to capture the mouse.';
-});
-
-document.addEventListener('mousemove',e=>{
- if(locked){
-  player.yaw-=e.movementX*.0024;
-  player.pitch=Math.max(-1.25,Math.min(1.25,player.pitch-e.movementY*.0024));
- }
-});
-
-document.addEventListener('wheel',e=>{
- choose(selected+(e.deltaY>0?1:-1));
-},{passive:true});
-
-document.getElementById('play').onclick=()=>{
-alert("ENTER BUTTON CLICKED");
- started=true;
- overlay.style.display='none';
-};
-
-let last=performance.now();
-
-function loop(t){
- const dt=Math.min(.04,(t-last)/1000);
- last=t;
- if(started)update(dt);
- draw();
- requestAnimationFrame(loop);
-}
-
-requestAnimationFrame(loop);
-
-document.getElementById('loading').textContent=
- 'World generated. Ready to explore!';
-
-})();
+startGame();
 </script>
 </body>
 </html>
