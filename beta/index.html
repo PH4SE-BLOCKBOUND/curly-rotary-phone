@@ -122,6 +122,17 @@ try{
       context.fillStyle=random()>.5?detailA:detailB;
       context.fillRect(Math.floor(random()*16),Math.floor(random()*16),1+Math.floor(random()*3),1+Math.floor(random()*2));
     }
+    if(name==='grass-side'){
+      context.fillStyle='#4b9637';
+      context.fillRect(0,0,16,3);
+      for(let x=0;x<16;x++){
+        context.fillStyle=random()>.5?'#65ad3d':'#3b842f';
+        context.fillRect(x,3+Math.floor(random()*2),1,1);
+      }
+      context.fillStyle='#85c64c';
+      context.fillRect(2,1,2,1);
+      context.fillRect(11,0,3,1);
+    }
     if(name.startsWith('brick-')){
       context.fillStyle='#542d2a';
       for(let row=0;row<4;row++){
@@ -149,7 +160,18 @@ try{
       context.fillStyle='#ffffff';
       for(let i=0;i<12;i++)context.fillRect(Math.floor(random()*16),Math.floor(random()*16),1,1);
     }
-    if(variant===1){
+    if(blockType==='wood-end'){
+      for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+        const ring=Math.max(Math.abs(x-7),Math.abs(y-7));
+        if(ring===7||ring===4)context.fillStyle='#714325';
+        else if(ring===6||ring===3)context.fillStyle='#bd8044';
+        else if(ring===1)context.fillStyle='#d59a52';
+        else continue;
+        context.fillRect(x,y,1,1);
+      }
+      context.fillStyle='#714325';
+      context.fillRect(6,6,3,3);
+    }else if(variant===1){
       if(blockType==='grass'){
         context.fillStyle='#ffe77a';
         for(const [x,y] of [[3,4],[12,10],[7,14]])context.fillRect(x,y,2,2);
@@ -249,6 +271,12 @@ try{
   const grassSide=material('grass-side','#8f572f','#b6723e','#70402a');
   const grassMaterials=mats.grass.map(grassTop=>
     [grassSide,grassSide,grassTop,grassSide,grassSide,grassSide]
+  );
+  const woodEndMaterials=materialVariants('wood-end',[
+    ['#a86d3d','#cb8c4c','#704325'],['#b37743','#d99a58','#784927']
+  ]);
+  const woodMaterials=mats.wood.map((bark,variant)=>
+    [bark,bark,woodEndMaterials[variant],woodEndMaterials[variant],bark,bark]
   );
   const cubeGeometry=new THREE.BoxGeometry(1,1,1);
   const world=new Map();
@@ -480,7 +508,8 @@ try{
       for(let variant=0;variant<mats[type].length;variant++){
         const cells=grouped.get(type)[variant];
         if(!cells.length)continue;
-        const blockMaterial=type==='grass'?grassMaterials[variant]:mats[type][variant];
+        const blockMaterial=type==='grass'?grassMaterials[variant]:
+          type==='wood'?woodMaterials[variant]:mats[type][variant];
         const mesh=new THREE.InstancedMesh(cubeGeometry,blockMaterial,cells.length);
         mesh.castShadow=true;
         mesh.receiveShadow=true;
