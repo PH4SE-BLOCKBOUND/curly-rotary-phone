@@ -120,7 +120,7 @@ try{
       context.fillStyle=random()>.5?detailA:detailB;
       context.fillRect(Math.floor(random()*16),Math.floor(random()*16),1+Math.floor(random()*3),1+Math.floor(random()*2));
     }
-    if(name==='brick'){
+    if(name.startsWith('brick-')){
       context.fillStyle='#542d2a';
       for(let row=0;row<4;row++){
         const y=row*4;
@@ -128,7 +128,7 @@ try{
         const offset=row%2?4:0;
         for(let x=offset;x<16;x+=8)context.fillRect(x,y,1,4);
       }
-    }else if(name==='cobble'){
+    }else if(name.startsWith('cobble-')){
       context.fillStyle='#424643';
       for(let row=0;row<4;row++){
         const y=row*4;
@@ -141,7 +141,7 @@ try{
         const offset=row%2?4:0;
         for(let x=offset+1;x<16;x+=8)context.fillRect(x,row*4+1,5,2);
       }
-    }else if(name==='snow'){
+    }else if(name.startsWith('snow-')){
       context.fillStyle='#b8d5e0';
       for(let y=3;y<16;y+=6)context.fillRect(0,y,16,1);
       context.fillStyle='#ffffff';
@@ -154,20 +154,43 @@ try{
     return texture;
   }
   const material=(name,base,a,b)=>new THREE.MeshLambertMaterial({map:makeTexture(name,base,a,b)});
+  const materialVariants=(name,palettes)=>palettes.map((palette,index)=>
+    material(`${name}-${index}`,palette[0],palette[1],palette[2])
+  );
   const mats={
-    grass:material('grass','#50a63a','#82c94c','#32802f'),
-    dirt:material('dirt','#8f572f','#b6723e','#70402a'),
-    stone:material('stone','#7d888b','#a8b2ae','#59666a'),
-    wood:material('wood','#8b5129','#bb7639','#653b20'),
-    leaves:material('leaves','#2f8d3f','#58b94a','#1d6c39'),
-    sand:material('sand','#e2c76b','#f2df87','#c6a84b'),
+    grass:materialVariants('grass',[
+      ['#50a63a','#82c94c','#32802f'],['#61aa3d','#91d34e','#3d8433']
+    ]),
+    dirt:materialVariants('dirt',[
+      ['#8f572f','#b6723e','#70402a'],['#9b6036','#c17a43','#794b30']
+    ]),
+    stone:materialVariants('stone',[
+      ['#7d888b','#a8b2ae','#59666a'],['#77828c','#a1aeb3','#58616b']
+    ]),
+    wood:materialVariants('wood',[
+      ['#8b5129','#bb7639','#653b20'],['#995c31','#c78240','#704326']
+    ]),
+    leaves:materialVariants('leaves',[
+      ['#2f8d3f','#58b94a','#1d6c39'],['#378c45','#6ac250','#226d37']
+    ]),
+    sand:materialVariants('sand',[
+      ['#e2c76b','#f2df87','#c6a84b'],['#d9b95c','#efd779','#c09c42']
+    ]),
     plank:material('plank','#a87843','#bd9155','#80572f'),
-    cobble:material('cobble','#5f635f','#858984','#474b48'),
-    brick:material('brick','#9c4f3f','#b96750','#793a32'),
-    snow:material('snow','#e6f0f3','#ffffff','#b8d5e0')
+    cobble:materialVariants('cobble',[
+      ['#5f635f','#858984','#474b48'],['#676b67','#91958e','#4c514e']
+    ]),
+    brick:materialVariants('brick',[
+      ['#9c4f3f','#b96750','#793a32'],['#a75743','#c67456','#813b31']
+    ]),
+    snow:materialVariants('snow',[
+      ['#e6f0f3','#ffffff','#b8d5e0'],['#e1edf6','#ffffff','#b4cde1']
+    ])
   };
   const grassSide=material('grass-side','#8f572f','#b6723e','#70402a');
-  const grassMaterials=[grassSide,grassSide,mats.grass,grassSide,grassSide,grassSide];
+  const grassMaterials=mats.grass.map(grassTop=>
+    [grassSide,grassSide,grassTop,grassSide,grassSide,grassSide]
+  );
   const cubeGeometry=new THREE.BoxGeometry(1,1,1);
   const world=new Map();
   const chunks=new Map();
@@ -221,7 +244,7 @@ try{
   const chunkKeyAt=(x,z)=>chunkKey(Math.floor(x/chunkSize),Math.floor(z/chunkSize));
   function setBlock(x,y,z,type){
     const key=cellKey(x,y,z);
-    const cell={x,y,z,type};
+    const cell={x,y,z,type,variant:type===null?0:blockVariant(type,x,y,z)};
     const chunk=chunks.get(chunkKeyAt(x,z));
     if(type===null){
       world.delete(key);
@@ -237,7 +260,7 @@ try{
   function blockAt(x,y,z){return world.get(cellKey(x,y,z))||null}
   function addGeneratedBlock(chunk,x,y,z,type){
     const key=cellKey(x,y,z);
-    const cell={x,y,z,type};
+    const cell={x,y,z,type,variant:blockVariant(type,x,y,z)};
     world.set(key,cell);
     chunk.cells.set(key,cell);
   }
@@ -247,6 +270,10 @@ try{
   function hash2(x,z){
     const value=Math.sin((x+seedOffsetX)*127.1+(z+seedOffsetZ)*311.7+worldSeed*.01)*43758.5453;
     return value-Math.floor(value);
+  }
+  function blockVariant(type,x,y,z){
+    const typeIndex=blockKeys.indexOf(type);
+    return Math.floor(hash2(x*7+y*13+typeIndex*31,z*11-y*3-typeIndex*17)*2);
   }
   function smooth(t){return t*t*(3-2*t)}
   function lerp(a,b,t){return a+(b-a)*t}
@@ -388,29 +415,30 @@ try{
   function rebuildChunkMeshes(chunk){
     if(!chunk)return;
     removeChunkMeshes(chunk);
-    const grouped=new Map(blockKeys.map(type=>[type,[]]));
-    for(const cell of chunk.cells.values())grouped.get(cell.type)?.push(cell);
+    const grouped=new Map(blockKeys.map(type=>[type,mats[type].map(()=>[])]));
+    for(const cell of chunk.cells.values())grouped.get(cell.type)?.[cell.variant]?.push(cell);
     for(const type of blockKeys){
-      const cells=grouped.get(type);
-      if(!cells.length)continue;
-      const geometry=cubeGeometry;
-      const blockMaterial=type==='grass'?grassMaterials:mats[type];
-      const mesh=new THREE.InstancedMesh(geometry,blockMaterial,cells.length);
-      mesh.castShadow=true;
-      mesh.receiveShadow=true;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      const transform=new THREE.Object3D();
-      cells.forEach((cell,index)=>{
-        transform.position.set(cell.x,cell.y,cell.z);
-        transform.updateMatrix();
-        mesh.setMatrixAt(index,transform.matrix);
-      });
-      mesh.instanceMatrix.needsUpdate=true;
-      mesh.userData.blockType=type;
-      mesh.userData.cells=cells;
-      blockMeshes.push(mesh);
-      chunk.meshes.push(mesh);
-      scene.add(mesh);
+      for(let variant=0;variant<mats[type].length;variant++){
+        const cells=grouped.get(type)[variant];
+        if(!cells.length)continue;
+        const blockMaterial=type==='grass'?grassMaterials[variant]:mats[type][variant];
+        const mesh=new THREE.InstancedMesh(cubeGeometry,blockMaterial,cells.length);
+        mesh.castShadow=true;
+        mesh.receiveShadow=true;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        const transform=new THREE.Object3D();
+        cells.forEach((cell,index)=>{
+          transform.position.set(cell.x,cell.y,cell.z);
+          transform.updateMatrix();
+          mesh.setMatrixAt(index,transform.matrix);
+        });
+        mesh.instanceMatrix.needsUpdate=true;
+        mesh.userData.blockType=type;
+        mesh.userData.cells=cells;
+        blockMeshes.push(mesh);
+        chunk.meshes.push(mesh);
+        scene.add(mesh);
+      }
     }
   }
   function rebuildBlockMeshes(){
