@@ -23,14 +23,14 @@ canvas{display:block}
 #bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;font-size:12px;color:#fff;white-space:nowrap}
 #status{position:absolute;right:18px;top:18px;text-align:right;font-size:12px;color:#d9faff}
 #toast{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);font-size:13px;color:#fff}
-#hotbar{position:absolute;bottom:45px;left:50%;transform:translateX(-50%);display:flex;gap:4px}
+#hotbar{position:absolute;bottom:45px;left:50%;transform:translateX(-50%);display:flex;gap:3px}
 .slot{width:48px;height:48px;border:2px solid #ffffff80;border-radius:5px;background:#10212bd9;display:grid;place-items:center;position:relative;font-size:10px}
 .slot.selected{border-color:var(--cyan);box-shadow:0 0 0 2px #55eaff66}
 .swatch{width:19px;height:19px;border:1px solid #0008}
 .key{position:absolute;left:4px;top:2px;color:#d4eef2;font-size:9px}
 #error{display:none;position:fixed;inset:0;z-index:5;place-items:center;padding:24px;background:#101820;color:#fff;text-align:center}
 #error div{max-width:560px;padding:24px;border:1px solid #e66;border-radius:8px;background:#271c20;line-height:1.5}
-@media(max-width:600px){#help{font-size:13px}#brand{font-size:17px}#status{font-size:10px}.slot{width:42px;height:44px}#bottom{font-size:10px;bottom:12px}}
+@media(max-width:600px){#help{font-size:13px}#brand{font-size:17px}#status{font-size:10px}#hotbar{gap:2px}.slot{width:min(42px,calc((100vw - 28px)/9));height:40px}.swatch{width:15px;height:15px}#bottom{font-size:10px;bottom:12px}}
 </style>
 </head>
 <body>
@@ -41,7 +41,7 @@ canvas{display:block}
   <div id="hotbar" aria-label="Block selection"></div>
   <div id="bottom">WASD move · Mouse look · Space jump · Shift sprint · Esc unlock mouse</div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>Desktop controls: WASD · Mouse · Space · Shift<br>Left click mine · Right click place · 1–6 select blocks</small></div>
+  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>Desktop controls: WASD · Mouse · Space · Shift<br>Left click mine · Right click place · 1–9 select blocks</small></div>
 </div>
 <div id="error"><div><strong>BLOCKBOUND could not start.</strong><p id="errorText"></p><small>Check your internet connection and use a modern browser with WebGL enabled.</small></div></div>
 <script type="importmap">
@@ -77,18 +77,20 @@ try{
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   document.body.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xcceeff,0x596044,1.7));
-  const sun=new THREE.DirectionalLight(0xfff1d4,2.1);
+  scene.add(new THREE.HemisphereLight(0xcceeff,0x596044,1.25));
+  const sun=new THREE.DirectionalLight(0xfff1d4,2.3);
   sun.position.set(-25,45,20);
   sun.castShadow=true;
-  sun.shadow.mapSize.set(1024,1024);
-  sun.shadow.camera.left=-38;
-  sun.shadow.camera.right=38;
-  sun.shadow.camera.top=38;
-  sun.shadow.camera.bottom=-38;
-  sun.shadow.camera.near=1;
-  sun.shadow.camera.far=100;
+  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.camera.left=-28;
+  sun.shadow.camera.right=28;
+  sun.shadow.camera.top=28;
+  sun.shadow.camera.bottom=-28;
+  sun.shadow.camera.near=.5;
+  sun.shadow.camera.far=90;
   sun.shadow.bias=-.0002;
+  sun.shadow.normalBias=.035;
+  sun.shadow.radius=3;
   scene.add(sun);
 
   const controls=new PointerLockControls(camera,document.body);
@@ -109,6 +111,33 @@ try{
       context.fillStyle=random()>.5?detailA:detailB;
       context.fillRect(Math.floor(random()*16),Math.floor(random()*16),1+Math.floor(random()*3),1+Math.floor(random()*2));
     }
+    if(name==='brick'){
+      context.fillStyle='#542d2a';
+      for(let row=0;row<4;row++){
+        const y=row*4;
+        context.fillRect(0,y,16,1);
+        const offset=row%2?4:0;
+        for(let x=offset;x<16;x+=8)context.fillRect(x,y,1,4);
+      }
+    }else if(name==='cobble'){
+      context.fillStyle='#424643';
+      for(let row=0;row<4;row++){
+        const y=row*4;
+        const offset=row%2?4:0;
+        for(let x=offset;x<16;x+=8)context.fillRect(x,y,1,4);
+        context.fillRect(0,y,16,1);
+      }
+      context.fillStyle=detailA;
+      for(let row=0;row<4;row++){
+        const offset=row%2?4:0;
+        for(let x=offset+1;x<16;x+=8)context.fillRect(x,row*4+1,5,2);
+      }
+    }else if(name==='snow'){
+      context.fillStyle='#b8d5e0';
+      for(let y=3;y<16;y+=6)context.fillRect(0,y,16,1);
+      context.fillStyle='#ffffff';
+      for(let i=0;i<12;i++)context.fillRect(Math.floor(random()*16),Math.floor(random()*16),1,1);
+    }
     const texture=new THREE.CanvasTexture(canvas);
     texture.magFilter=THREE.NearestFilter;
     texture.minFilter=THREE.NearestMipmapNearestFilter;
@@ -123,7 +152,10 @@ try{
     wood:material('wood','#81552e','#a07140','#684322'),
     leaves:material('leaves','#376f36','#4d8b3d','#285b30'),
     sand:material('sand','#d6c27c','#e6d493','#c4ad69'),
-    plank:material('plank','#a87843','#bd9155','#80572f')
+    plank:material('plank','#a87843','#bd9155','#80572f'),
+    cobble:material('cobble','#5f635f','#858984','#474b48'),
+    brick:material('brick','#9c4f3f','#b96750','#793a32'),
+    snow:material('snow','#e6f0f3','#ffffff','#b8d5e0')
   };
   const grassSide=material('grass-side','#805333','#96633c','#69452f');
   const grassMaterials=[grassSide,grassSide,mats.grass,grassSide,grassSide,grassSide];
@@ -132,9 +164,9 @@ try{
   const worldSize=44;
   const seaLevel=2.4;
   const waterLine=2.25;
-  const blockNames=['Grass','Dirt','Stone','Wood','Leaves','Sand'];
-  const blockKeys=['grass','dirt','stone','wood','leaves','sand'];
-  const blockColors=['#568d3e','#805333','#858982','#81552e','#376f36','#d6c27c'];
+  const blockNames=['Grass','Dirt','Stone','Wood','Leaves','Sand','Cobblestone','Brick','Snow'];
+  const blockKeys=['grass','dirt','stone','wood','leaves','sand','cobble','brick','snow'];
+  const blockColors=['#568d3e','#805333','#858982','#81552e','#376f36','#d6c27c','#777a77','#b96750','#e6f0f3'];
   const blockMeshes=[];
   const cellsByType=new Map();
   let selectedBlock=0;
@@ -238,6 +270,24 @@ try{
   const waterMaterial=new THREE.MeshPhongMaterial({
     color:0x3d9fbd,transparent:true,opacity:.58,shininess:85,depthWrite:false,side:THREE.DoubleSide
   });
+  waterMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.uTime={value:0};
+    shader.vertexShader=shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying vec3 vWaterWorldPosition;'
+    ).replace(
+      '#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvWaterWorldPosition=(modelMatrix*vec4(transformed,1.0)).xyz;'
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <common>',
+      '#include <common>\nuniform float uTime;\nvarying vec3 vWaterWorldPosition;'
+    ).replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\nfloat ripple=sin(vWaterWorldPosition.x*1.7+uTime*1.2)*sin(vWaterWorldPosition.z*1.35-uTime); diffuseColor.rgb*=0.9+0.1*ripple;'
+    );
+    waterMaterial.userData.shader=shader;
+  };
   const water=new THREE.Mesh(waterGeometry,waterMaterial);
   water.rotation.x=-Math.PI/2;
   water.position.set(0,waterLine,0);
@@ -464,6 +514,7 @@ try{
     if(locked)updatePlayer(dt);
     water.position.y=waterLine+Math.sin(performance.now()*.001)*.035;
     water.material.opacity=.55+Math.sin(performance.now()*.0008)*.035;
+    if(waterMaterial.userData.shader)waterMaterial.userData.shader.uniforms.uTime.value=clock.elapsedTime;
     if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.textContent=''}
     renderer.render(scene,camera);
   }
