@@ -78,7 +78,7 @@ try{
   scene.fog=new THREE.Fog(0x70c7fa,30,58);
   const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);
   const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));
   renderer.setSize(innerWidth,innerHeight);
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -89,7 +89,7 @@ try{
   const sun=new THREE.DirectionalLight(0xfff1d4,2.3);
   sun.position.set(-25,45,20);
   sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.mapSize.set(1024,1024);
   sun.shadow.camera.left=-28;
   sun.shadow.camera.right=28;
   sun.shadow.camera.top=28;
@@ -98,7 +98,7 @@ try{
   sun.shadow.camera.far=90;
   sun.shadow.bias=-.0002;
   sun.shadow.normalBias=.035;
-  sun.shadow.radius=3;
+  sun.shadow.radius=2;
   scene.add(sun);
   scene.add(sun.target);
 
@@ -445,7 +445,7 @@ try{
   }
   const spawn=generateWorld();
 
-  const waterGeometry=new THREE.PlaneGeometry(512,512,128,128);
+  const waterGeometry=new THREE.PlaneGeometry(512,512,64,64);
   const waterMaterial=new THREE.MeshPhongMaterial({
     color:0x229fd1,transparent:true,opacity:.62,shininess:100,depthWrite:false,side:THREE.DoubleSide
   });
@@ -513,7 +513,7 @@ try{
         const blockMaterial=type==='grass'?grassMaterials[variant]:
           type==='wood'?woodMaterials[variant]:mats[type][variant];
         const mesh=new THREE.InstancedMesh(cubeGeometry,blockMaterial,cells.length);
-        mesh.castShadow=true;
+        mesh.castShadow=Math.abs(chunk.cx-loadedCenterX)<=1&&Math.abs(chunk.cz-loadedCenterZ)<=1;
         mesh.receiveShadow=true;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         const transform=new THREE.Object3D();
@@ -533,6 +533,12 @@ try{
   }
   function rebuildBlockMeshes(){
     for(const chunk of chunks.values())rebuildChunkMeshes(chunk);
+  }
+  function updateChunkShadowCasting(){
+    for(const chunk of chunks.values()){
+      const castsShadow=Math.abs(chunk.cx-loadedCenterX)<=1&&Math.abs(chunk.cz-loadedCenterZ)<=1;
+      for(const mesh of chunk.meshes)mesh.castShadow=castsShadow;
+    }
   }
   function unloadChunk(chunk){
     removeChunkMeshes(chunk);
@@ -747,6 +753,7 @@ try{
     }
     loadedCenterX=centerX;
     loadedCenterZ=centerZ;
+    updateChunkShadowCasting();
   }
 
   function solidAt(x,y,z){
@@ -996,7 +1003,7 @@ try{
   window.addEventListener('resize',()=>{
     camera.aspect=innerWidth/innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));
     renderer.setSize(innerWidth,innerHeight);
   });
 
