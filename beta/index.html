@@ -219,8 +219,11 @@ try{
     else world.set(key,{x,y,z,type});
   }
   function blockAt(x,y,z){return world.get(cellKey(x,y,z))||null}
+  const worldSeed=Math.floor(Math.random()*1000000);
+  const seedOffsetX=(worldSeed%997)*.137;
+  const seedOffsetZ=(Math.floor(worldSeed/997)%991)*.173;
   function hash2(x,z){
-    const value=Math.sin(x*127.1+z*311.7+17421)*43758.5453;
+    const value=Math.sin((x+seedOffsetX)*127.1+(z+seedOffsetZ)*311.7+worldSeed*.01)*43758.5453;
     return value-Math.floor(value);
   }
   function smooth(t){return t*t*(3-2*t)}
