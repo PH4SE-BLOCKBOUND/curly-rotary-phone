@@ -115,6 +115,8 @@ try{
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
   document.body.appendChild(renderer.domElement);
 
   scene.add(new THREE.HemisphereLight(0xcceeff,0x596044,1.25));
@@ -152,6 +154,52 @@ try{
   sunGlow.scale.set(30,30,1);
   scene.add(sunGlow);
   const sunDirection=new THREE.Vector3(-25,45,20).normalize();
+  function visualRandom(x,z){
+    const value=Math.sin(x*127.1+z*311.7+78.233)*43758.5453;
+    return value-Math.floor(value);
+  }
+
+  const fireflyCount=180;
+  const fireflyPositions=new Float32Array(fireflyCount*3);
+  for(let i=0;i<fireflyCount;i++){
+    const angle=visualRandom(i*17,i*29)*Math.PI*2;
+    const radius=8+visualRandom(i*31,i*43)*34;
+    fireflyPositions[i*3]=Math.cos(angle)*radius;
+    fireflyPositions[i*3+1]=3+visualRandom(i*47,i*53)*9;
+    fireflyPositions[i*3+2]=Math.sin(angle)*radius;
+  }
+  const fireflyGeometry=new THREE.BufferGeometry();
+  fireflyGeometry.setAttribute('position',new THREE.BufferAttribute(fireflyPositions,3));
+  const fireflyMaterial=new THREE.PointsMaterial({
+    color:0xfff1a1,size:.16,sizeAttenuation:true,transparent:true,
+    opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending
+  });
+  const fireflies=new THREE.Points(fireflyGeometry,fireflyMaterial);
+  fireflies.frustumCulled=false;
+  scene.add(fireflies);
+
+  const mistCanvas=document.createElement('canvas');
+  mistCanvas.width=256;
+  mistCanvas.height=64;
+  const mistContext=mistCanvas.getContext('2d');
+  const mistGradient=mistContext.createRadialGradient(128,32,4,128,32,128);
+  mistGradient.addColorStop(0,'rgba(230,246,252,.32)');
+  mistGradient.addColorStop(.55,'rgba(210,235,244,.12)');
+  mistGradient.addColorStop(1,'rgba(210,235,244,0)');
+  mistContext.fillStyle=mistGradient;
+  mistContext.fillRect(0,0,256,64);
+  const mistTexture=new THREE.CanvasTexture(mistCanvas);
+  const mistMaterial=new THREE.SpriteMaterial({
+    map:mistTexture,transparent:true,opacity:.55,depthWrite:false,fog:false
+  });
+  const mistSprites=[];
+  for(let i=0;i<14;i++){
+    const mist=new THREE.Sprite(mistMaterial.clone());
+    mist.scale.set(18+visualRandom(i*11,i*19)*14,4+visualRandom(i*23,i*7)*3,1);
+    mist.position.set((visualRandom(i*37,i*41)-.5)*80,4+visualRandom(i*13,i*17)*5,(visualRandom(i*29,i*31)-.5)*80);
+    scene.add(mist);
+    mistSprites.push(mist);
+  }
 
   const controls=new PointerLockControls(camera,document.body);
   const help=document.querySelector('#help');
@@ -1070,6 +1118,16 @@ try{
     skyDome.position.copy(camera.position);
     skyTexture.offset.x=(clock.elapsedTime*.0003)%1;
     sunGlow.position.copy(camera.position).addScaledVector(sunDirection,115);
+    fireflies.position.copy(camera.position);
+    fireflies.rotation.y=clock.elapsedTime*.018;
+    fireflyMaterial.opacity=.48+.24*(.5+.5*Math.sin(clock.elapsedTime*2));
+    for(let i=0;i<mistSprites.length;i++){
+      const mist=mistSprites[i];
+      mist.position.x=camera.position.x+(visualRandom(i*37,i*41)-.5)*80;
+      mist.position.z=camera.position.z+(visualRandom(i*29,i*31)-.5)*80;
+      mist.position.y=5+visualRandom(i*13,i*17)*5+Math.sin(clock.elapsedTime*.12+i)*.22;
+      mist.material.opacity=.28+.12*Math.sin(clock.elapsedTime*.3+i);
+    }
     water.position.x=camera.position.x;
     water.position.z=camera.position.z;
     sun.position.set(camera.position.x-25,45,camera.position.z+20);
