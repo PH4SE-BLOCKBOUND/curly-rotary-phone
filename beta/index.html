@@ -49,7 +49,7 @@ canvas{display:block}
   <div id="hotbar" aria-label="Block selection"></div>
   <div id="bottom">WASD move · Mouse look · Space jump · Shift sprint · F attack · Esc unlock mouse</div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>WASD move · Mouse look · Space jump · Shift sprint<br>F attack · Hold left click to mine · Right click to place · 1–9 select blocks<br>Friendly Mosslings wander; hostile Emberlings chase and attack.<br>You start empty; mined blocks go into your hotbar.</small></div>
+  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>Explore plains, forests, deserts, tundras, and volcanic biomes.<br><button id="start" type="button">ENTER WORLD</button><br><small>WASD move · Mouse look · Space jump · Shift sprint<br>F attack · Hold left click to mine · Right click to place · 1–9 select blocks<br>Discover Mosslings, Leaflings, Dune Hoppers, Frostlings, Emberlings, and Cinder Beasts.<br>You start empty; mined blocks go into your hotbar.</small></div>
 </div>
 <div id="error"><div><strong>BLOCKBOUND could not start.</strong><p id="errorText"></p><small>Check your internet connection and use a modern browser with WebGL enabled.</small></div></div>
 <script type="importmap">
@@ -527,12 +527,25 @@ try{
     const ridge=1-Math.abs(noise2(x*.045+300,z*.045+100)*2-1);
     return Math.max(2,Math.min(18,Math.floor(4+broad*4+hills*4+detail+mountain*Math.pow(ridge,1.4)*12)));
   }
+  function biomeAt(x,z){
+    const climate=fbm(x*.012+210,z*.012+170);
+    const moisture=fbm(x*.018+90,z*.018+310);
+    const heat=fbm(x*.009+430,z*.009+530);
+    if(heat>.68&&climate<.38)return 'volcanic';
+    if(climate>.68&&moisture>.58)return 'tundra';
+    if(moisture<.34&&climate>.43)return 'desert';
+    if(moisture>.58)return 'forest';
+    return 'plains';
+  }
   function riverCenter(x){return 9+Math.sin((x+seedOffsetX)*.12)*5+Math.sin((x+seedOffsetZ)*.035)*3}
   function isRiver(x,z){return Math.abs(z-riverCenter(x))<1.35}
   function addTree(chunk,x,z,ground){
     if(ground<=seaLevel||ground>12||Math.abs(x)<4&&Math.abs(z-8)<5||isRiver(x,z))return;
     const localX=x-chunk.cx*chunkSize,localZ=z-chunk.cz*chunkSize;
     if(localX<2||localX>=chunkSize-2||localZ<2||localZ>=chunkSize-2)return;
+    const biome=biomeAt(x,z);
+    if(biome==='desert'||biome==='volcanic'||biome==='tundra')return;
+    const forestBoost=biome==='forest'?1.55:1;
     const trunkHeight=3+Math.floor(hash2(x+50,z+90)*2);
     for(let y=1;y<=trunkHeight;y++)addGeneratedBlock(chunk,x,ground+y,z,'wood');
     for(let dy=-1;dy<=2;dy++){
@@ -556,8 +569,19 @@ try{
       let top=terrainHeight(x,z);
       if(isRiver(x,z))top=Math.min(top,Math.floor(seaLevel)-1);
       if(spawnArea)top=spawnTop;
+      const biome=biomeAt(x,z);
+      if(biome==='tundra'&&top>seaLevel+1)top=Math.max(top,top+1);
       for(let y=0;y<=top;y++){
-        const type=y===top?(spawnArea?'grass':top<=seaLevel+1?'sand':'grass'):y>=top-3?'dirt':'stone';
+        let type;
+        if(y===top){
+          if(spawnArea||top<=seaLevel+1)type=top<=seaLevel+1?'sand':'grass';
+          else if(biome==='desert')type='sand';
+          else if(biome==='tundra')type='snow';
+          else if(biome==='volcanic')type=top>10?'stone':'cobble';
+          else type='grass';
+        }else if(y>=top-3){
+          type=biome==='desert'?'sand':biome==='volcanic'?'cobble':'dirt';
+        }else type='stone';
         addGeneratedBlock(chunk,x,y,z,type);
       }
       if(!spawnArea&&top>seaLevel+1&&noise2(x*.17+200,z*.17+200)>.7&&hash2(x*3,z*7)>.74)
@@ -720,10 +744,18 @@ try{
   function addMob(type,x,z,ownerKey=chunkKeyAt(x,z)){
     const ground=mobCanStandAt(x,z,mobGroundAt(x,z));
     if(ground===null)return false;
-    const friendly=type==='friendly';
-    const bodyMaterial=new THREE.MeshLambertMaterial({color:friendly?0x55c65a:0x633453});
-    const headMaterial=new THREE.MeshLambertMaterial({color:friendly?0x8be66a:0x9b4056});
-    const accentMaterial=new THREE.MeshLambertMaterial({color:friendly?0xa4ec70:0xff9b43});
+    const palettes={
+      friendly:[0x55c65a,0x8be66a,0xa4ec70,'Mossling',1],
+      hostile:[0x633453,0x9b4056,0xff9b43,'Emberling',2],
+      frost:[0x77a6b7,0xd3f2ef,0x7de7ff,'Frostling',2],
+      forest:[0x447b3a,0x86b95b,0xdedc64,'Leafling',1],
+      desert:[0xc08a50,0xf1c978,0xffe7a3,'Dune Hopper',1],
+      volcanic:[0x3d3033,0x8a3d31,0xff6a35,'Cinder Beast',3]
+    };
+    const palette=palettes[type]||palettes.friendly;
+    const bodyMaterial=new THREE.MeshLambertMaterial({color:palette[0]});
+    const headMaterial=new THREE.MeshLambertMaterial({color:palette[1]});
+    const accentMaterial=new THREE.MeshLambertMaterial({color:palette[2]});
     const group=new THREE.Group();
     const addPart=(material,sx,sy,sz,px,py,pz)=>{
       const part=new THREE.Mesh(cubeGeometry,material);
@@ -736,26 +768,43 @@ try{
     };
     const body=addPart(bodyMaterial,.7,.48,.58,0,.4,0);
     addPart(headMaterial,.4,.38,.38,0,.78,-.08);
+    const legs=[];
     for(const side of [-1,1]){
-      addPart(friendly?headMaterial:accentMaterial,.12,friendly?.3:.2,.12,side*.14,1.08,-.06);
+      addPart(accentMaterial,.12,type==='friendly'||type==='forest'||type==='desert'?.3:.2,.12,side*.14,1.08,-.06);
       addPart(mobEyeMaterial,.065,.075,.035,side*.105,.8,-.275);
-      for(const front of [-1,1])addPart(bodyMaterial,.16,.22,.16,side*.2,.11,front*.18);
+      for(const front of [-1,1])legs.push(addPart(bodyMaterial,.16,.22,.16,side*.2,.11,front*.18));
+    }
+    if(type==='volcanic'){
+      for(let i=0;i<3;i++)addPart(accentMaterial,.11,.16,.11,0,.95+i*.14,-.16+i*.08);
+    }
+    if(type==='desert'){
+      addPart(accentMaterial,.11,.12,.5,0,.95,-.18);
     }
     group.position.set(x,ground+.5,z);
     scene.add(group);
     mobs.push({
-      type,name:friendly?'Mossling':'Emberling',group,body,bodyColor:friendly?0x55c65a:0x633453,
-      x,z,ground,chunkKey:ownerKey,targetX:x,targetZ:z,wanderTimer:Math.random()*2,health:friendly?1:2,
-      attackCooldown:Math.random(),flashTimer:0,phase:Math.random()*Math.PI*2
+      type,name:palette[3],group,body,legs,bodyColor:palette[0],
+      x,z,ground,chunkKey:ownerKey,targetX:x,targetZ:z,wanderTimer:Math.random()*2,health:palette[4],
+      attackCooldown:Math.random(),flashTimer:0,phase:Math.random()*Math.PI*2,moving:false
     });
     return true;
   }
   function spawnMobsInChunk(chunk){
     const key=chunk.key;
-    const guaranteedType=chunk.cx===0&&chunk.cz===0?'friendly':
-      chunk.cx===1&&chunk.cz===0?'hostile':null;
-    if(!guaranteedType&&hash2(chunk.cx*17+53,chunk.cz*17-29)>.2)return;
-    const type=guaranteedType|| (hash2(chunk.cx*31+7,chunk.cz*31+11)>.5?'hostile':'friendly');
+    const centerX=chunk.cx*chunkSize+chunkSize/2;
+    const centerZ=chunk.cz*chunkSize+chunkSize/2;
+    const biome=biomeAt(centerX,centerZ);
+    const spawnRoll=hash2(chunk.cx*17+53,chunk.cz*17-29);
+    if(biome==='plains'&&spawnRoll>.42)return;
+    if(biome==='forest'&&spawnRoll>.72)return;
+    if(biome==='desert'&&spawnRoll>.82)return;
+    if(biome==='tundra'&&spawnRoll>.76)return;
+    if(biome==='volcanic'&&spawnRoll>.88)return;
+    let type='friendly';
+    if(biome==='forest')type=hash2(chunk.cx*31+7,chunk.cz*31+11)>.45?'forest':'friendly';
+    if(biome==='desert')type=spawnRoll>.5?'desert':'hostile';
+    if(biome==='tundra')type=spawnRoll>.45?'frost':'friendly';
+    if(biome==='volcanic')type=spawnRoll>.25?'volcanic':'hostile';
     for(let attempt=0;attempt<20;attempt++){
       const x=chunk.cx*chunkSize+2+Math.floor(hash2(chunk.cx*47+attempt*13,chunk.cz*53+7)*12);
       const z=chunk.cz*chunkSize+2+Math.floor(hash2(chunk.cx*59+3,chunk.cz*61+attempt*17)*12);
@@ -772,7 +821,8 @@ try{
   }
   function moveMob(mob,dx,dz,dt,speed){
     const distance=Math.hypot(dx,dz);
-    if(distance<.12)return;
+    mob.moving=distance>=.12;
+    if(!mob.moving)return;
     const step=Math.min(distance,speed*dt);
     const moveX=dx/distance*step,moveZ=dz/distance*step;
     const tryMove=(x,z)=>{
@@ -796,7 +846,8 @@ try{
       const dx=camera.position.x-mob.x,dz=camera.position.z-mob.z;
       const distance=Math.hypot(dx,dz);
       const verticalDistance=Math.abs(camera.position.y-player.height-(mob.ground+.5));
-      const chasing=mob.type==='hostile'&&distance<12;
+      const aggressive=['hostile','frost','volcanic'].includes(mob.type);
+      const chasing=aggressive&&distance<12;
       if(chasing){
         mob.targetX=camera.position.x;
         mob.targetZ=camera.position.z;
@@ -805,7 +856,18 @@ try{
       }
       const targetX=mob.targetX-mob.x,targetZ=mob.targetZ-mob.z;
       moveMob(mob,targetX,targetZ,dt,chasing?1.8:.65);
-      mob.group.position.set(mob.x,mob.ground+.5+Math.sin(clock.elapsedTime*5+mob.phase)*.035,mob.z);
+      const hop=mob.type==='desert'?Math.max(0,Math.sin(clock.elapsedTime*7+mob.phase))*0.16:
+        mob.type==='volcanic'?Math.sin(clock.elapsedTime*3+mob.phase)*.09:
+        Math.sin(clock.elapsedTime*5+mob.phase)*.035;
+      mob.group.position.set(mob.x,mob.ground+.5+hop,mob.z);
+      const stride=mob.moving?Math.sin(clock.elapsedTime*(chasing?10:6)+mob.phase)*.18:0;
+      for(let legIndex=0;legIndex<mob.legs.length;legIndex++){
+        mob.legs[legIndex].rotation.x=stride*(legIndex%2===0?1:-1);
+      }
+      if(mob.type==='volcanic'||mob.type==='frost'){
+        mob.group.scale.y=1+Math.sin(clock.elapsedTime*2+mob.phase)*.025;
+      }
+      if(mob.type==='desert')mob.group.rotation.z=Math.sin(clock.elapsedTime*4+mob.phase)*.035;
       if(mob.flashTimer>0){
         mob.flashTimer-=dt;
         if(mob.flashTimer<=0)mob.body.material.color.setHex(mob.bodyColor);
@@ -839,7 +901,7 @@ try{
     forward.normalize();
     let target=null,bestDistance=3.1;
     for(const mob of mobs){
-      if(mob.type!=='hostile')continue;
+      if(!['hostile','frost','volcanic'].includes(mob.type))continue;
       const dx=mob.x-camera.position.x,dz=mob.z-camera.position.z;
       const distance=Math.hypot(dx,dz);
       const verticalDistance=Math.abs(camera.position.y-player.height-(mob.ground+.5));
