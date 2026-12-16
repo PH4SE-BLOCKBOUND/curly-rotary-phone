@@ -1,5 +1,6 @@
 # BLOCKBOUND
 ### Build Your World. Discover the Unknown.
+   Created by jack Nd 8-bit studios
 
 BLOCKBOUND is an original 3D voxel sandbox adventure where you can explore endless worlds, build amazing structures, discover mysterious caves, meet unique creatures, and uncover rare secrets.
 
