@@ -456,7 +456,7 @@ try{
       '#include <common>\nuniform float uTime;\nvarying vec3 vWaterWorldPosition;'
     ).replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvec3 waterWorldPosition=modelMatrix*vec4(position,1.0); float waveA=sin(waterWorldPosition.x*.085+uTime*1.4); float waveB=cos(waterWorldPosition.z*.11-uTime); float waveC=sin((waterWorldPosition.x+waterWorldPosition.z)*.06+uTime*.8); transformed.z+=(waveA*.55+waveB*.35+waveC*.25)*.16;'
+      '#include <begin_vertex>\nfloat waveA=sin(position.x*.08+uTime*1.2); float waveB=cos(position.y*.07-uTime); float waveC=sin((position.x+position.y)*.045+uTime*.6); transformed.z+=(waveA+waveB+waveC)*.06;'
     ).replace(
       '#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvWaterWorldPosition=(modelMatrix*vec4(transformed,1.0)).xyz;'
@@ -1020,8 +1020,8 @@ try{
     water.position.z=camera.position.z;
     sun.position.set(camera.position.x-25,45,camera.position.z+20);
     sun.target.position.set(camera.position.x,0,camera.position.z);
-    water.position.y=waterLine+Math.sin(performance.now()*.001)*.06;
-    water.material.opacity=.59+Math.sin(performance.now()*.0008)*.07;
+    water.position.y=waterLine+Math.sin(performance.now()*.001)*.035;
+    water.material.opacity=.59+Math.sin(performance.now()*.0008)*.04;
     if(waterMaterial.userData.shader)waterMaterial.userData.shader.uniforms.uTime.value=clock.elapsedTime;
     if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.textContent=''}
     renderer.render(scene,camera);
