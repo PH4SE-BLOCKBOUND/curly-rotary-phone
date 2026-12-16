@@ -25,6 +25,8 @@ canvas{display:block}
 #mine-progress-fill{height:100%;width:0;background:#ffd36b;transition:width .06s linear}
 #bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;font-size:12px;color:#fff;white-space:nowrap}
 #status{position:absolute;right:18px;top:18px;text-align:right;font-size:12px;color:#d9faff}
+#health{position:absolute;right:18px;top:70px;font-size:17px;font-weight:900;color:#ff6574;letter-spacing:2px}
+#health-label{font-size:10px;color:#d9faff;letter-spacing:1px;margin-right:6px}
 #toast{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);font-size:13px;color:#fff}
 #hotbar{position:absolute;bottom:45px;left:50%;transform:translateX(-50%);display:flex;gap:3px}
 .slot{width:48px;height:48px;border:2px solid #ffffff80;border-radius:5px;background:#10212bd9;display:grid;place-items:center;position:relative;font-size:10px}
@@ -40,12 +42,14 @@ canvas{display:block}
 <body>
 <div id="hud">
   <div id="brand">BLOCKBOUND<small>BETA 1.3 · WORLD PROTOTYPE</small></div>
-  <div id="status">WASD MOVE · SPACE JUMP<br>SHIFT SPRINT · HOLD LEFT MINE · RIGHT PLACE · ESC RELEASE</div>
+  <div id="status">WASD MOVE · SPACE JUMP<br>SHIFT SPRINT · F ATTACK · HOLD LEFT MINE · RIGHT PLACE</div>
+  <div id="health" aria-label="Player health"><span id="health-label">HEALTH</span><span id="health-hearts"></span></div>
   <div id="crosshair"></div>
+  <div id="mine-progress" aria-hidden="true"><div id="mine-progress-fill"></div></div>
   <div id="hotbar" aria-label="Block selection"></div>
-  <div id="bottom">WASD move · Mouse look · Space jump · Shift sprint · Esc unlock mouse</div>
+  <div id="bottom">WASD move · Mouse look · Space jump · Shift sprint · F attack · Esc unlock mouse</div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>WASD move · Mouse look · Space jump · Shift sprint<br>Hold left click to mine · Right click to place · 1–9 select blocks<br>You start empty; mined blocks go into your hotbar.</small></div>
+  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>WASD move · Mouse look · Space jump · Shift sprint<br>F attack · Hold left click to mine · Right click to place · 1–9 select blocks<br>Friendly Mosslings wander; hostile Emberlings chase and attack.<br>You start empty; mined blocks go into your hotbar.</small></div>
 </div>
 <div id="error"><div><strong>BLOCKBOUND could not start.</strong><p id="errorText"></p><small>Check your internet connection and use a modern browser with WebGL enabled.</small></div></div>
 <script type="importmap">
@@ -177,6 +181,7 @@ try{
   let selectedBlock=0;
   const hotbar=document.querySelector('#hotbar');
   const toast=document.querySelector('#toast');
+  const healthHearts=document.querySelector('#health-hearts');
   const miningProgress=document.querySelector('#mine-progress');
   const miningProgressFill=document.querySelector('#mine-progress-fill');
   let toastTimer=0;
@@ -359,7 +364,7 @@ try{
   }
   rebuildBlockMeshes();
 
-  const player={height:1.75,radius:.27,velocityY:0,onGround:false};
+  const player={height:1.75,radius:.27,velocityY:0,onGround:false,health:5,maxHealth:5,invulnerable:0,attackCooldown:0};
   camera.position.set(spawn.x,spawn.top+.5+player.height+.02,spawn.z);
   const clock=new THREE.Clock();
   const keys=Object.create(null);
@@ -370,6 +375,175 @@ try{
   let previousWaterWarning=0;
   controls.addEventListener('lock',()=>{locked=true});
   controls.addEventListener('unlock',()=>{locked=false;stopMining()});
+
+  const mobs=[];
+  const mobEyeMaterial=new THREE.MeshLambertMaterial({color:0x171820});
+  function updateHealthDisplay(){
+    healthHearts.textContent='♥'.repeat(player.health)+'♡'.repeat(player.maxHealth-player.health);
+    healthHearts.setAttribute('aria-label',`${player.health} of ${player.maxHealth} health`);
+  }
+  updateHealthDisplay();
+  function mobGroundAt(x,z){
+    const gx=Math.round(x),gz=Math.round(z);
+    for(let y=28;y>=0;y--)if(blockAt(gx,y,gz))return y;
+    return null;
+  }
+  function mobCanStandAt(x,z,currentGround){
+    if(Math.abs(x)>=worldSize/2-.5||Math.abs(z)>=worldSize/2-.5)return null;
+    const gx=Math.round(x),gz=Math.round(z);
+    if(isRiver(gx,gz))return null;
+    const ground=mobGroundAt(gx,gz);
+    if(ground===null||ground<3||Math.abs(ground-currentGround)>1)return null;
+    if(blockAt(gx,ground+1,gz)||blockAt(gx,ground+2,gz))return null;
+    return ground;
+  }
+  function addMob(type,x,z){
+    const ground=mobCanStandAt(x,z,mobGroundAt(x,z));
+    if(ground===null)return false;
+    const friendly=type==='friendly';
+    const bodyMaterial=new THREE.MeshLambertMaterial({color:friendly?0x55c65a:0x633453});
+    const headMaterial=new THREE.MeshLambertMaterial({color:friendly?0x8be66a:0x9b4056});
+    const accentMaterial=new THREE.MeshLambertMaterial({color:friendly?0xa4ec70:0xff9b43});
+    const group=new THREE.Group();
+    const addPart=(material,sx,sy,sz,px,py,pz)=>{
+      const part=new THREE.Mesh(cubeGeometry,material);
+      part.scale.set(sx,sy,sz);
+      part.position.set(px,py,pz);
+      part.castShadow=true;
+      part.receiveShadow=true;
+      group.add(part);
+      return part;
+    };
+    const body=addPart(bodyMaterial,.7,.48,.58,0,.4,0);
+    addPart(headMaterial,.4,.38,.38,0,.78,-.08);
+    for(const side of [-1,1]){
+      addPart(friendly?headMaterial:accentMaterial,.12,friendly?.3:.2,.12,side*.14,1.08,-.06);
+      addPart(mobEyeMaterial,.065,.075,.035,side*.105,.8,-.275);
+      for(const front of [-1,1])addPart(bodyMaterial,.16,.22,.16,side*.2,.11,front*.18);
+    }
+    group.position.set(x,ground+.5,z);
+    scene.add(group);
+    mobs.push({
+      type,name:friendly?'Mossling':'Emberling',group,body,bodyColor:friendly?0x55c65a:0x633453,
+      x,z,ground,targetX:x,targetZ:z,wanderTimer:Math.random()*2,health:friendly?1:2,
+      attackCooldown:Math.random(),flashTimer:0,phase:Math.random()*Math.PI*2
+    });
+    return true;
+  }
+  function spawnMobs(){
+    const types=['friendly','friendly','friendly','hostile','hostile'];
+    const placed=[];
+    for(let index=0;index<types.length;index++){
+      for(let attempt=0;attempt<90;attempt++){
+        const angle=(index+attempt)*2.399963;
+        const radius=8+(attempt%12);
+        const x=Math.round(spawn.x+Math.cos(angle)*radius);
+        const z=Math.round(spawn.z+Math.sin(angle)*radius);
+        if(placed.some(point=>Math.hypot(point.x-x,point.z-z)<3))continue;
+        const ground=mobCanStandAt(x,z,mobGroundAt(x,z));
+        if(ground===null)continue;
+        if(addMob(types[index],x,z)){placed.push({x,z});break}
+      }
+    }
+  }
+  spawnMobs();
+  function chooseMobWanderTarget(mob){
+    const angle=Math.random()*Math.PI*2;
+    const distance=2+Math.random()*3;
+    mob.targetX=THREE.MathUtils.clamp(mob.x+Math.cos(angle)*distance,-worldSize/2+1,worldSize/2-1);
+    mob.targetZ=THREE.MathUtils.clamp(mob.z+Math.sin(angle)*distance,-worldSize/2+1,worldSize/2-1);
+    mob.wanderTimer=1+Math.random()*2.5;
+  }
+  function moveMob(mob,dx,dz,dt,speed){
+    const distance=Math.hypot(dx,dz);
+    if(distance<.12)return;
+    const step=Math.min(distance,speed*dt);
+    const moveX=dx/distance*step,moveZ=dz/distance*step;
+    const tryMove=(x,z)=>{
+      const ground=mobCanStandAt(x,z,mob.ground);
+      if(ground===null)return false;
+      mob.x=x;mob.z=z;mob.ground=ground;
+      return true;
+    };
+    if(!tryMove(mob.x+moveX,mob.z+moveZ)){
+      if(!tryMove(mob.x+moveX,mob.z))tryMove(mob.x,mob.z+moveZ);
+    }
+    mob.group.rotation.y=Math.atan2(-dx,-dz);
+  }
+  function updateMobs(dt){
+    player.invulnerable=Math.max(0,player.invulnerable-dt);
+    player.attackCooldown=Math.max(0,player.attackCooldown-dt);
+    for(const mob of mobs){
+      mob.attackCooldown=Math.max(0,mob.attackCooldown-dt);
+      mob.wanderTimer-=dt;
+      const dx=camera.position.x-mob.x,dz=camera.position.z-mob.z;
+      const distance=Math.hypot(dx,dz);
+      const verticalDistance=Math.abs(camera.position.y-player.height-(mob.ground+.5));
+      const chasing=mob.type==='hostile'&&distance<12;
+      if(chasing){
+        mob.targetX=camera.position.x;
+        mob.targetZ=camera.position.z;
+      }else if(mob.wanderTimer<=0||Math.hypot(mob.targetX-mob.x,mob.targetZ-mob.z)<.25){
+        chooseMobWanderTarget(mob);
+      }
+      const targetX=mob.targetX-mob.x,targetZ=mob.targetZ-mob.z;
+      moveMob(mob,targetX,targetZ,dt,chasing?1.8:.65);
+      mob.group.position.set(mob.x,mob.ground+.5+Math.sin(clock.elapsedTime*5+mob.phase)*.035,mob.z);
+      if(mob.flashTimer>0){
+        mob.flashTimer-=dt;
+        if(mob.flashTimer<=0)mob.body.material.color.setHex(mob.bodyColor);
+      }
+      if(chasing&&distance<1.15&&verticalDistance<1.3&&mob.attackCooldown<=0&&player.invulnerable<=0){
+        mob.attackCooldown=1.1;
+        player.health=Math.max(0,player.health-1);
+        player.invulnerable=.8;
+        const knockback=new THREE.Vector3(dx,0,dz).normalize();
+        const knockbackPosition=camera.position.clone().addScaledVector(knockback,.45);
+        if(!collidesAt(knockbackPosition))camera.position.copy(knockbackPosition);
+        notify(`${mob.name} hit you!`);
+        updateHealthDisplay();
+        if(player.health===0){
+          camera.position.set(spawn.x,spawn.top+.5+player.height+.02,spawn.z);
+          player.velocityY=0;
+          player.health=player.maxHealth;
+          player.invulnerable=1.5;
+          updateHealthDisplay();
+          notify('You were knocked out and returned to camp.');
+        }
+      }
+    }
+  }
+  function attackMob(){
+    if(player.attackCooldown>0)return;
+    player.attackCooldown=.35;
+    const forward=camera.getWorldDirection(new THREE.Vector3());
+    forward.y=0;
+    if(forward.lengthSq()===0)return;
+    forward.normalize();
+    let target=null,bestDistance=3.1;
+    for(const mob of mobs){
+      if(mob.type!=='hostile')continue;
+      const dx=mob.x-camera.position.x,dz=mob.z-camera.position.z;
+      const distance=Math.hypot(dx,dz);
+      const verticalDistance=Math.abs(camera.position.y-player.height-(mob.ground+.5));
+      if(verticalDistance>=1.5)continue;
+      if(distance>=bestDistance||distance===0)continue;
+      const facing=(dx*forward.x+dz*forward.z)/distance;
+      if(facing<.15)continue;
+      target=mob;bestDistance=distance;
+    }
+    if(!target)return;
+    target.health--;
+    target.flashTimer=.16;
+    target.body.material.color.setHex(0xffffff);
+    if(target.health<=0){
+      scene.remove(target.group);
+      mobs.splice(mobs.indexOf(target),1);
+      notify(`Defeated ${target.name}.`);
+    }else{
+      notify(`${target.name} hit! One more strike.`);
+    }
+  }
 
   function solidAt(x,y,z){
     return blockAt(Math.round(x),Math.floor(y+.5),Math.round(z))!==null;
@@ -596,6 +770,7 @@ try{
   document.addEventListener('keydown',event=>{
     keys[event.code]=true;
     if(['Space','ArrowUp','ArrowDown'].includes(event.code))event.preventDefault();
+    if(event.code==='KeyF'&&!event.repeat&&locked)attackMob();
     if(event.code.startsWith('Digit')){
       const digit=Number(event.code.slice(5));
       if(digit>=1&&digit<=blockNames.length)selectBlock(digit-1);
@@ -628,6 +803,7 @@ try{
     if(locked){
       updatePlayer(dt);
       updateMining(dt);
+      updateMobs(dt);
     }
     water.position.y=waterLine+Math.sin(performance.now()*.001)*.035;
     water.material.opacity=.59+Math.sin(performance.now()*.0008)*.04;
