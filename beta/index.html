@@ -391,7 +391,7 @@ try{
       const forward=camera.getWorldDirection(new THREE.Vector3());
       forward.y=0;
       if(forward.lengthSq()>0)forward.normalize();
-      const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),forward).normalize();
+      const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
       const direction=forward.multiplyScalar(forwardInput).add(right.multiplyScalar(sideInput)).normalize();
       const swimming=isOverWater(camera.position);
       const speed=(keys.ShiftLeft||keys.ShiftRight?8:5.2)*(swimming?.58:1);
