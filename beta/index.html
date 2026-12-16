@@ -119,7 +119,8 @@ try{
   renderer.toneMappingExposure=1.12;
   document.body.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xcceeff,0x596044,1.25));
+  const hemisphereLight=new THREE.HemisphereLight(0xcceeff,0x596044,1.25);
+  scene.add(hemisphereLight);
   const sun=new THREE.DirectionalLight(0xfff1d4,2.3);
   sun.position.set(-25,45,20);
   sun.castShadow=true;
@@ -158,6 +159,43 @@ try{
     const value=Math.sin(x*127.1+z*311.7+78.233)*43758.5453;
     return value-Math.floor(value);
   }
+  const starCount=420;
+  const starPositions=new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){
+    const angle=visualRandom(i*19,i*23)*Math.PI*2;
+    const height=Math.asin(visualRandom(i*31,i*37)*.92+.08);
+    const radius=92;
+    starPositions[i*3]=Math.cos(angle)*Math.cos(height)*radius;
+    starPositions[i*3+1]=Math.sin(height)*radius;
+    starPositions[i*3+2]=Math.sin(angle)*Math.cos(height)*radius;
+  }
+  const starGeometry=new THREE.BufferGeometry();
+  starGeometry.setAttribute('position',new THREE.BufferAttribute(starPositions,3));
+  const starMaterial=new THREE.PointsMaterial({
+    color:0xeef5ff,size:.65,sizeAttenuation:true,transparent:true,
+    opacity:0,depthWrite:false,fog:false
+  });
+  const stars=new THREE.Points(starGeometry,starMaterial);
+  stars.frustumCulled=false;
+  scene.add(stars);
+  const moonCanvas=document.createElement('canvas');
+  moonCanvas.width=moonCanvas.height=64;
+  const moonContext=moonCanvas.getContext('2d');
+  moonContext.fillStyle='#f2f5d5';
+  moonContext.beginPath();
+  moonContext.arc(32,32,22,0,Math.PI*2);
+  moonContext.fill();
+  moonContext.fillStyle='#cfd6bd';
+  moonContext.beginPath();
+  moonContext.arc(24,27,5,0,Math.PI*2);
+  moonContext.arc(38,38,4,0,Math.PI*2);
+  moonContext.fill();
+  const moon=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:new THREE.CanvasTexture(moonCanvas),transparent:true,depthWrite:false,
+    fog:false,toneMapped:false,opacity:0
+  }));
+  moon.scale.set(14,14,1);
+  scene.add(moon);
 
   const fireflyCount=180;
   const fireflyPositions=new Float32Array(fireflyCount*3);
@@ -1106,6 +1144,7 @@ try{
     renderer.setSize(innerWidth,innerHeight);
   });
 
+  let skyPaintTimer=0;
   function animate(){
     const dt=Math.min(clock.getDelta(),.04);
     if(locked){
@@ -1115,9 +1154,61 @@ try{
       updateMining(dt);
       updateMobs(dt);
     }
+    const dayAngle=clock.elapsedTime*.018+.72;
+    const sunHeight=Math.sin(dayAngle);
+    const daylight=THREE.MathUtils.smoothstep(sunHeight,-.18,.32);
+    const twilight=1-Math.min(1,Math.abs(sunHeight)/.38);
+    const sunOrbitRadius=72;
+    const sunPosition=new THREE.Vector3(
+      camera.position.x+Math.cos(dayAngle)*sunOrbitRadius,
+      camera.position.y+Math.max(-20,sunHeight*sunOrbitRadius),
+      camera.position.z-Math.sin(dayAngle)*22
+    );
+    const moonPosition=new THREE.Vector3(
+      camera.position.x-Math.cos(dayAngle)*sunOrbitRadius,
+      camera.position.y-Math.sin(dayAngle)*sunOrbitRadius,
+      camera.position.z+Math.sin(dayAngle)*22
+    );
+    stars.position.copy(camera.position);
+    stars.material.opacity=(1-daylight)*.9;
+    moon.position.copy(moonPosition);
+    moon.material.opacity=(1-daylight)*.82;
+    sun.position.copy(sunPosition);
+    sun.target.position.copy(camera.position);
+    sun.intensity=.18+(daylight*2.15);
+    sun.color.set(daylight>.25?0xfff1d4:(twilight>.15?0xffad72:0x9ab1d8));
+    hemisphereLight.intensity=.28+(daylight*.97);
+    hemisphereLight.color.set(daylight>.25?0xcceeff:0x6c7898);
+    skyPaintTimer-=dt;
+    if(skyPaintTimer<=0){
+      skyPaintTimer=.18;
+      const top= new THREE.Color(0x050b24).lerp(new THREE.Color(daylight>.25?0x3675bd:0x9f6a67),daylight);
+      const horizon= new THREE.Color(0x11172e).lerp(new THREE.Color(0xe9b18a),twilight).lerp(new THREE.Color(0xe1f2fa),daylight);
+      const skyGradient=skyContext.createLinearGradient(0,0,0,256);
+      skyGradient.addColorStop(0,`#${top.getHexString()}`);
+      skyGradient.addColorStop(.55,`#${horizon.clone().lerp(top,.18).getHexString()}`);
+      skyGradient.addColorStop(1,`#${horizon.getHexString()}`);
+      skyContext.fillStyle=skyGradient;
+      skyContext.fillRect(0,0,512,256);
+      const cloudCount=12;
+      for(let i=0;i<cloudCount;i++){
+        const x=(i*73+clock.elapsedTime*2)%620-54;
+        const y=42+visualRandom(i*13,i*27)*100;
+        const width=38+visualRandom(i*31,i*41)*48;
+        skyContext.fillStyle=`rgba(255,255,255,${.28+(daylight*.54)})`;
+        skyContext.fillRect(x,y+7,width,7);
+        skyContext.fillRect(x+9,y,width*.62,8);
+        skyContext.fillRect(x+width*.5,y+3,width*.38,7);
+      }
+      skyTexture.needsUpdate=true;
+      const fogColor=horizon.clone().lerp(new THREE.Color(0x05091a),1-daylight);
+      scene.background.copy(fogColor);
+      scene.fog.color.copy(fogColor);
+    }
     skyDome.position.copy(camera.position);
     skyTexture.offset.x=(clock.elapsedTime*.0003)%1;
-    sunGlow.position.copy(camera.position).addScaledVector(sunDirection,115);
+    sunGlow.position.copy(sunPosition);
+    sunGlow.material.opacity=.65+(daylight*.35);
     fireflies.position.copy(camera.position);
     fireflies.rotation.y=clock.elapsedTime*.018;
     fireflyMaterial.opacity=.48+.24*(.5+.5*Math.sin(clock.elapsedTime*2));
@@ -1130,8 +1221,6 @@ try{
     }
     water.position.x=camera.position.x;
     water.position.z=camera.position.z;
-    sun.position.set(camera.position.x-25,45,camera.position.z+20);
-    sun.target.position.set(camera.position.x,0,camera.position.z);
     water.position.y=waterLine+Math.sin(performance.now()*.001)*.035;
     water.material.opacity=.59+Math.sin(performance.now()*.0008)*.04;
     if(waterMaterial.userData.shader)waterMaterial.userData.shader.uniforms.uTime.value=clock.elapsedTime;
