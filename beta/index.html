@@ -20,6 +20,9 @@ canvas{display:block}
 #crosshair:before,#crosshair:after{content:"";position:absolute;background:white;box-shadow:0 1px 3px #000}
 #crosshair:before{width:2px;height:16px;left:7px}
 #crosshair:after{height:2px;width:16px;top:7px}
+#mine-progress{position:absolute;left:50%;top:calc(50% + 15px);width:44px;height:5px;transform:translateX(-50%);border:1px solid #ffffffb0;background:#101820c9;opacity:0;transition:opacity .08s}
+#mine-progress.active{opacity:1}
+#mine-progress-fill{height:100%;width:0;background:#ffd36b;transition:width .06s linear}
 #bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;font-size:12px;color:#fff;white-space:nowrap}
 #status{position:absolute;right:18px;top:18px;text-align:right;font-size:12px;color:#d9faff}
 #toast{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);font-size:13px;color:#fff}
@@ -28,6 +31,7 @@ canvas{display:block}
 .slot.selected{border-color:var(--cyan);box-shadow:0 0 0 2px #55eaff66}
 .swatch{width:19px;height:19px;border:1px solid #0008}
 .key{position:absolute;left:4px;top:2px;color:#d4eef2;font-size:9px}
+.count{position:absolute;right:3px;bottom:2px;color:#fff;font-size:12px;font-weight:900;text-shadow:0 1px 2px #000}
 #error{display:none;position:fixed;inset:0;z-index:5;place-items:center;padding:24px;background:#101820;color:#fff;text-align:center}
 #error div{max-width:560px;padding:24px;border:1px solid #e66;border-radius:8px;background:#271c20;line-height:1.5}
 @media(max-width:600px){#help{font-size:13px}#brand{font-size:17px}#status{font-size:10px}#hotbar{gap:2px}.slot{width:min(42px,calc((100vw - 28px)/9));height:40px}.swatch{width:15px;height:15px}#bottom{font-size:10px;bottom:12px}}
@@ -36,12 +40,12 @@ canvas{display:block}
 <body>
 <div id="hud">
   <div id="brand">BLOCKBOUND<small>BETA 1.3 · WORLD PROTOTYPE</small></div>
-  <div id="status">WASD MOVE · SPACE JUMP<br>SHIFT SPRINT · LEFT MINE · RIGHT PLACE · ESC RELEASE</div>
+  <div id="status">WASD MOVE · SPACE JUMP<br>SHIFT SPRINT · HOLD LEFT MINE · RIGHT PLACE · ESC RELEASE</div>
   <div id="crosshair"></div>
   <div id="hotbar" aria-label="Block selection"></div>
   <div id="bottom">WASD move · Mouse look · Space jump · Shift sprint · Esc unlock mouse</div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>Desktop controls: WASD · Mouse · Space · Shift<br>Left click mine · Right click place · 1–9 select blocks</small></div>
+  <div id="help"><strong>BLOCKBOUND</strong><br>Build. Explore. Discover.<br><br>This is an early playable prototype. Click below to enter the world.<br><button id="start" type="button">ENTER WORLD</button><br><small>WASD move · Mouse look · Space jump · Shift sprint<br>Hold left click to mine · Right click to place · 1–9 select blocks<br>You start empty; mined blocks go into your hotbar.</small></div>
 </div>
 <div id="error"><div><strong>BLOCKBOUND could not start.</strong><p id="errorText"></p><small>Check your internet connection and use a modern browser with WebGL enabled.</small></div></div>
 <script type="importmap">
@@ -66,8 +70,8 @@ try{
   ]);
   const {PointerLockControls}=controlsModule;
   const scene=new THREE.Scene();
-  scene.background=new THREE.Color(0x91c7e5);
-  scene.fog=new THREE.Fog(0x91c7e5,34,94);
+  scene.background=new THREE.Color(0x70c7fa);
+  scene.fog=new THREE.Fog(0x70c7fa,34,94);
   const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);
   const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
@@ -146,18 +150,18 @@ try{
   }
   const material=(name,base,a,b)=>new THREE.MeshLambertMaterial({map:makeTexture(name,base,a,b)});
   const mats={
-    grass:material('grass','#568d3e','#70a84b','#477b35'),
-    dirt:material('dirt','#805333','#96633c','#69452f'),
-    stone:material('stone','#858982','#a0a39c','#70746f'),
-    wood:material('wood','#81552e','#a07140','#684322'),
-    leaves:material('leaves','#376f36','#4d8b3d','#285b30'),
-    sand:material('sand','#d6c27c','#e6d493','#c4ad69'),
+    grass:material('grass','#50a63a','#82c94c','#32802f'),
+    dirt:material('dirt','#8f572f','#b6723e','#70402a'),
+    stone:material('stone','#7d888b','#a8b2ae','#59666a'),
+    wood:material('wood','#8b5129','#bb7639','#653b20'),
+    leaves:material('leaves','#2f8d3f','#58b94a','#1d6c39'),
+    sand:material('sand','#e2c76b','#f2df87','#c6a84b'),
     plank:material('plank','#a87843','#bd9155','#80572f'),
     cobble:material('cobble','#5f635f','#858984','#474b48'),
     brick:material('brick','#9c4f3f','#b96750','#793a32'),
     snow:material('snow','#e6f0f3','#ffffff','#b8d5e0')
   };
-  const grassSide=material('grass-side','#805333','#96633c','#69452f');
+  const grassSide=material('grass-side','#8f572f','#b6723e','#70402a');
   const grassMaterials=[grassSide,grassSide,mats.grass,grassSide,grassSide,grassSide];
   const cubeGeometry=new THREE.BoxGeometry(1,1,1);
   const world=new Map();
@@ -166,12 +170,15 @@ try{
   const waterLine=2.25;
   const blockNames=['Grass','Dirt','Stone','Wood','Leaves','Sand','Cobblestone','Brick','Snow'];
   const blockKeys=['grass','dirt','stone','wood','leaves','sand','cobble','brick','snow'];
-  const blockColors=['#568d3e','#805333','#858982','#81552e','#376f36','#d6c27c','#777a77','#b96750','#e6f0f3'];
+  const blockColors=['#50a63a','#8f572f','#7d888b','#8b5129','#2f8d3f','#e2c76b','#777a77','#b96750','#e6f0f3'];
   const blockMeshes=[];
   const cellsByType=new Map();
+  const inventory=new Map(blockKeys.map(type=>[type,0]));
   let selectedBlock=0;
   const hotbar=document.querySelector('#hotbar');
   const toast=document.querySelector('#toast');
+  const miningProgress=document.querySelector('#mine-progress');
+  const miningProgressFill=document.querySelector('#mine-progress-fill');
   let toastTimer=0;
   function notify(text){toast.textContent=text;toastTimer=2.5}
 
@@ -180,8 +187,20 @@ try{
     slot.className='slot'+(index===0?' selected':'');
     slot.setAttribute('aria-label',`${index+1}: ${name}`);
     slot.innerHTML=`<span class="key">${index+1}</span><span class="swatch" style="background:${blockColors[index]}"></span>`;
+    const count=document.createElement('span');
+    count.className='count';
+    count.textContent='0';
+    slot.appendChild(count);
     hotbar.appendChild(slot);
   });
+  function updateInventoryDisplay(){
+    [...hotbar.children].forEach((slot,index)=>{
+      const count=inventory.get(blockKeys[index]);
+      slot.querySelector('.count').textContent=String(count);
+      slot.setAttribute('aria-label',`${index+1}: ${blockNames[index]}, ${count} available`);
+    });
+  }
+  updateInventoryDisplay();
   function selectBlock(index){
     selectedBlock=(index+blockNames.length)%blockNames.length;
     [...hotbar.children].forEach((slot,i)=>slot.classList.toggle('selected',i===selectedBlock));
@@ -268,7 +287,7 @@ try{
 
   const waterGeometry=new THREE.PlaneGeometry(80,80,1,1);
   const waterMaterial=new THREE.MeshPhongMaterial({
-    color:0x3d9fbd,transparent:true,opacity:.58,shininess:85,depthWrite:false,side:THREE.DoubleSide
+    color:0x229fd1,transparent:true,opacity:.62,shininess:100,depthWrite:false,side:THREE.DoubleSide
   });
   waterMaterial.onBeforeCompile=shader=>{
     shader.uniforms.uTime={value:0};
@@ -294,7 +313,7 @@ try{
   water.renderOrder=2;
   scene.add(water);
 
-  const mountainMaterial=new THREE.MeshLambertMaterial({color:0x82988f});
+  const mountainMaterial=new THREE.MeshLambertMaterial({color:0x6d9988});
   const snowMaterial=new THREE.MeshLambertMaterial({color:0xdce9e5});
   for(let i=0;i<16;i++){
     const x=(i-8)*6,z=-31-(i%3)*5,height=8+(i*7%9);
@@ -350,7 +369,7 @@ try{
   let locked=false;
   let previousWaterWarning=0;
   controls.addEventListener('lock',()=>{locked=true});
-  controls.addEventListener('unlock',()=>{locked=false});
+  controls.addEventListener('unlock',()=>{locked=false;stopMining()});
 
   function solidAt(x,y,z){
     return blockAt(Math.round(x),Math.floor(y+.5),Math.round(z))!==null;
@@ -453,13 +472,98 @@ try{
     if(!cell)return null;
     return {cell,normal:hit.face.normal.clone(),point:hit.point.clone()};
   }
-  function mineBlock(){
+  const crackCanvas=document.createElement('canvas');
+  crackCanvas.width=crackCanvas.height=64;
+  const crackContext=crackCanvas.getContext('2d');
+  const crackTexture=new THREE.CanvasTexture(crackCanvas);
+  crackTexture.magFilter=THREE.NearestFilter;
+  crackTexture.minFilter=THREE.NearestFilter;
+  const miningOverlay=new THREE.Mesh(
+    new THREE.PlaneGeometry(.94,.94),
+    new THREE.MeshBasicMaterial({
+      map:crackTexture,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+    })
+  );
+  miningOverlay.visible=false;
+  scene.add(miningOverlay);
+  const crackPaths=[
+    [[.48,0],[.44,.2],[.59,.34],[.51,.53],[.68,.7],[.63,1]],
+    [[0,.34],[.2,.39],[.37,.28],[.51,.53],[.78,.47],[1,.58]],
+    [[.44,.2],[.26,.08],[.1,.12]],
+    [[.68,.7],[.83,.82],[.94,.78]]
+  ];
+  const mineDurations={grass:.45,dirt:.35,stone:.9,wood:.7,leaves:.25,sand:.3,cobble:.95,brick:.85,snow:.3};
+  let miningHeld=false;
+  let miningTarget=null;
+  let miningAmount=0;
+  let crackStage=-1;
+  function drawCracks(stage){
+    crackContext.clearRect(0,0,64,64);
+    crackContext.strokeStyle='rgba(28,22,18,.9)';
+    crackContext.lineWidth=3;
+    crackContext.lineCap='square';
+    const totalSegments=crackPaths.reduce((sum,path)=>sum+path.length-1,0);
+    let remaining=Math.ceil(totalSegments*stage/8);
+    for(const path of crackPaths){
+      for(let index=0;index<path.length-1&&remaining>0;index++,remaining--){
+        crackContext.beginPath();
+        crackContext.moveTo(path[index][0]*64,path[index][1]*64);
+        crackContext.lineTo(path[index+1][0]*64,path[index+1][1]*64);
+        crackContext.stroke();
+      }
+    }
+    crackTexture.needsUpdate=true;
+  }
+  function clearMiningProgress(){
+    miningTarget=null;
+    miningAmount=0;
+    miningProgress.classList.remove('active');
+    miningProgressFill.style.width='0%';
+    miningOverlay.visible=false;
+    crackStage=-1;
+  }
+  function stopMining(){
+    miningHeld=false;
+    clearMiningProgress();
+  }
+  function updateMining(dt){
+    if(!miningHeld)return;
     const hit=intersectBlock();
-    if(!hit)return;
-    if(hit.cell.y===0){notify('The world foundation cannot be mined.');return}
+    if(!hit){
+      clearMiningProgress();
+      return;
+    }
+    if(hit.cell.y===0){
+      notify('The world foundation cannot be mined.');
+      stopMining();
+      return;
+    }
+    const targetKey=cellKey(hit.cell.x,hit.cell.y,hit.cell.z);
+    if(targetKey!==miningTarget){
+      clearMiningProgress();
+      miningTarget=targetKey;
+    }
+    const duration=mineDurations[hit.cell.type]??.5;
+    miningAmount=Math.min(1,miningAmount+dt/duration);
+    const nextStage=Math.ceil(miningAmount*8);
+    if(nextStage!==crackStage){
+      crackStage=nextStage;
+      drawCracks(crackStage);
+    }
+    miningOverlay.position.copy(hit.point).addScaledVector(hit.normal,.008);
+    miningOverlay.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),hit.normal);
+    miningOverlay.visible=true;
+    miningProgress.classList.add('active');
+    miningProgressFill.style.width=`${miningAmount*100}%`;
+    if(miningAmount<1)return;
+    const type=hit.cell.type;
     setBlock(hit.cell.x,hit.cell.y,hit.cell.z,null);
+    inventory.set(type,inventory.get(type)+1);
+    updateInventoryDisplay();
     rebuildBlockMeshes();
-    notify(`Mined ${hit.cell.type}.`);
+    notify(`Collected ${blockNames[blockKeys.indexOf(type)]}.`);
+    clearMiningProgress();
   }
   function placeBlock(){
     const hit=intersectBlock();
@@ -478,7 +582,13 @@ try{
       return;
     }
     const type=blockKeys[selectedBlock];
+    if(inventory.get(type)===0){
+      notify(`No ${blockNames[selectedBlock]} blocks. Mine some first.`);
+      return;
+    }
     setBlock(target.x,target.y,target.z,type);
+    inventory.set(type,inventory.get(type)-1);
+    updateInventoryDisplay();
     rebuildBlockMeshes();
     notify(`Placed ${blockNames[selectedBlock]}.`);
   }
@@ -494,14 +604,18 @@ try{
   document.addEventListener('keyup',event=>{keys[event.code]=false});
   document.addEventListener('mousedown',event=>{
     if(!locked)return;
-    if(event.button===0)mineBlock();
+    if(event.button===0)miningHeld=true;
     if(event.button===2)placeBlock();
   });
+  document.addEventListener('mouseup',event=>{if(event.button===0)stopMining()});
   document.addEventListener('contextmenu',event=>event.preventDefault());
   document.addEventListener('wheel',event=>{
     if(locked)selectBlock(selectedBlock+(event.deltaY>0?1:-1));
   },{passive:true});
-  window.addEventListener('blur',()=>{for(const key of Object.keys(keys))keys[key]=false});
+  window.addEventListener('blur',()=>{
+    for(const key of Object.keys(keys))keys[key]=false;
+    stopMining();
+  });
   window.addEventListener('resize',()=>{
     camera.aspect=innerWidth/innerHeight;
     camera.updateProjectionMatrix();
@@ -511,9 +625,12 @@ try{
 
   function animate(){
     const dt=Math.min(clock.getDelta(),.04);
-    if(locked)updatePlayer(dt);
+    if(locked){
+      updatePlayer(dt);
+      updateMining(dt);
+    }
     water.position.y=waterLine+Math.sin(performance.now()*.001)*.035;
-    water.material.opacity=.55+Math.sin(performance.now()*.0008)*.035;
+    water.material.opacity=.59+Math.sin(performance.now()*.0008)*.04;
     if(waterMaterial.userData.shader)waterMaterial.userData.shader.uniforms.uTime.value=clock.elapsedTime;
     if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.textContent=''}
     renderer.render(scene,camera);
