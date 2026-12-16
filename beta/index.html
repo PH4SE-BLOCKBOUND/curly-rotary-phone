@@ -74,8 +74,40 @@ try{
   ]);
   const {PointerLockControls}=controlsModule;
   const scene=new THREE.Scene();
-  scene.background=new THREE.Color(0x70c7fa);
-  scene.fog=new THREE.Fog(0x70c7fa,30,58);
+  scene.background=new THREE.Color(0x9bd5f4);
+  scene.fog=new THREE.Fog(0x9bd5f4,30,58);
+  const skyCanvas=document.createElement('canvas');
+  skyCanvas.width=512;
+  skyCanvas.height=256;
+  const skyContext=skyCanvas.getContext('2d');
+  const skyGradient=skyContext.createLinearGradient(0,0,0,256);
+  skyGradient.addColorStop(0,'#3675bd');
+  skyGradient.addColorStop(.52,'#6eb6e6');
+  skyGradient.addColorStop(.82,'#a8d7f0');
+  skyGradient.addColorStop(1,'#e1f2fa');
+  skyContext.fillStyle=skyGradient;
+  skyContext.fillRect(0,0,512,256);
+  const clouds=[[28,54,48],[142,88,58],[280,45,52],[408,102,64],[476,62,42]];
+  for(const [x,y,width] of clouds){
+    skyContext.fillStyle='rgba(255,255,255,.82)';
+    skyContext.fillRect(x,y+6,width,8);
+    skyContext.fillRect(x+8,y,width*.58,8);
+    skyContext.fillRect(x+width*.52,y+2,width*.4,7);
+    skyContext.fillStyle='rgba(125,173,205,.38)';
+    skyContext.fillRect(x+4,y+12,width*.78,3);
+  }
+  const skyTexture=new THREE.CanvasTexture(skyCanvas);
+  skyTexture.colorSpace=THREE.SRGBColorSpace;
+  skyTexture.wrapS=THREE.RepeatWrapping;
+  skyTexture.minFilter=THREE.LinearFilter;
+  skyTexture.magFilter=THREE.LinearFilter;
+  const skyDome=new THREE.Mesh(
+    new THREE.SphereGeometry(120,32,20),
+    new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false,fog:false})
+  );
+  skyDome.frustumCulled=false;
+  skyDome.renderOrder=-2;
+  scene.add(skyDome);
   const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,180);
   const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));
@@ -101,6 +133,25 @@ try{
   sun.shadow.radius=2;
   scene.add(sun);
   scene.add(sun.target);
+  const sunCanvas=document.createElement('canvas');
+  sunCanvas.width=sunCanvas.height=128;
+  const sunContext=sunCanvas.getContext('2d');
+  const sunGradient=sunContext.createRadialGradient(64,64,3,64,64,64);
+  sunGradient.addColorStop(0,'rgba(255,255,230,1)');
+  sunGradient.addColorStop(.2,'rgba(255,231,165,.9)');
+  sunGradient.addColorStop(.55,'rgba(255,211,125,.28)');
+  sunGradient.addColorStop(1,'rgba(255,205,120,0)');
+  sunContext.fillStyle=sunGradient;
+  sunContext.fillRect(0,0,128,128);
+  const sunGlowTexture=new THREE.CanvasTexture(sunCanvas);
+  sunGlowTexture.colorSpace=THREE.SRGBColorSpace;
+  const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:sunGlowTexture,color:0xffffff,transparent:true,
+    blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false
+  }));
+  sunGlow.scale.set(30,30,1);
+  scene.add(sunGlow);
+  const sunDirection=new THREE.Vector3(-25,45,20).normalize();
 
   const controls=new PointerLockControls(camera,document.body);
   const help=document.querySelector('#help');
@@ -1016,6 +1067,9 @@ try{
       updateMining(dt);
       updateMobs(dt);
     }
+    skyDome.position.copy(camera.position);
+    skyTexture.offset.x=(clock.elapsedTime*.0003)%1;
+    sunGlow.position.copy(camera.position).addScaledVector(sunDirection,115);
     water.position.x=camera.position.x;
     water.position.z=camera.position.z;
     sun.position.set(camera.position.x-25,45,camera.position.z+20);
