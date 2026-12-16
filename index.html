@@ -428,6 +428,167 @@ footer strong {color:#e5f4e1}
   from { box-shadow: 0 0 8px #42eaff; }
   to { box-shadow: 0 0 22px #42eaff, 0 0 35px #955bff; }
 }  
+
+/* IMMERSIVE LANDING POLISH */
+.hero::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:10;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 72% 34%, rgba(194,248,255,.24), transparent 18%),
+    linear-gradient(180deg, rgba(20,54,90,.12), transparent 35%, rgba(7,24,16,.22));
+  mix-blend-mode:screen;
+}
+.hero .sun {
+  filter:blur(.2px);
+  box-shadow:0 0 45px #fff7b7,0 0 110px rgba(255,244,176,.72);
+  animation:sunPulse 5s ease-in-out infinite;
+}
+@keyframes sunPulse {
+  50% {box-shadow:0 0 70px #fff7b7,0 0 150px rgba(255,244,176,.82);transform:scale(1.04)}
+}
+.hero .cloud {animation:cloudDrift 18s ease-in-out infinite alternate}
+.hero .cloud.two {animation-duration:24s}
+.hero .cloud.three {animation-duration:31s}
+@keyframes cloudDrift {
+  to {transform:translateX(58px)}
+}
+.hero-copy {text-shadow:0 3px 18px rgba(19,45,34,.35)}
+.hero-copy h1 {
+  filter:drop-shadow(0 10px 18px rgba(27,72,54,.28));
+  letter-spacing:-7px;
+}
+.release-banner {
+  backdrop-filter:blur(12px);
+  background:linear-gradient(135deg,rgba(24,67,51,.92),rgba(35,47,69,.82));
+  border-color:rgba(136,242,255,.48);
+  box-shadow:0 12px 35px rgba(16,45,34,.38),inset 0 1px rgba(255,255,255,.12);
+}
+.world-card,.creature-card,.feature {
+  position:relative;
+  overflow:hidden;
+  border-color:rgba(185,214,168,.16);
+  box-shadow:0 18px 45px rgba(4,20,12,.15);
+}
+.world-card::after,.creature-card::after,.feature::after {
+  content:"";
+  position:absolute;
+  width:160px;height:160px;
+  right:-95px;bottom:-105px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(85,234,255,.18),transparent 68%);
+  transition:.45s;
+}
+.world-card:hover::after,.creature-card:hover::after,.feature:hover::after {
+  transform:scale(1.8);
+}
+.world-card h3,.creature-card h3,.feature h3 {letter-spacing:.4px}
+.world-grid .world-card:nth-child(1) {background:linear-gradient(145deg,#365a3b,#203927)}
+.world-grid .world-card:nth-child(2) {background:linear-gradient(145deg,#58756f,#263c39)}
+.world-grid .world-card:nth-child(3) {background:linear-gradient(145deg,#376778,#20343c)}
+.world-grid .world-card:nth-child(4) {background:linear-gradient(145deg,#4b4656,#292638)}
+.nightmare {
+  background:linear-gradient(135deg,rgba(73,38,94,.82),rgba(28,27,57,.9));
+  box-shadow:0 18px 50px rgba(19,8,34,.24);
+}
+.release-section {
+  isolation:isolate;
+  overflow:hidden;
+}
+.release-section::before {
+  content:"";
+  position:absolute;
+  width:520px;height:520px;
+  left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  border:1px solid rgba(85,234,255,.12);
+  border-radius:50%;
+  box-shadow:0 0 100px rgba(149,91,255,.12),inset 0 0 100px rgba(85,234,255,.06);
+  z-index:-1;
+  animation:releaseOrbit 18s linear infinite;
+}
+@keyframes releaseOrbit {
+  to {transform:translate(-50%,-50%) rotate(360deg)}
+}
+.world,.creatures,.features,.release-section,.about {
+  position:relative;
+}
+.world::before,.creatures::before,.features::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  opacity:.22;
+  background-image:
+    linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:32px 32px;
+}
+.world-card,.creature-card,.feature,.nightmare {
+  transition:transform .35s ease,border-color .35s ease,box-shadow .35s ease;
+}
+.world-card:hover,.creature-card:hover,.feature:hover {
+  border-color:rgba(85,234,255,.65);
+  box-shadow:0 22px 55px rgba(4,20,12,.32);
+}
+.button {
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 12px 30px rgba(15,45,34,.18);
+}
+.button::after {
+  content:"";
+  position:absolute;
+  width:40px;height:180px;
+  left:-90px;top:-70px;
+  background:rgba(255,255,255,.22);
+  transform:rotate(25deg);
+  transition:.55s;
+}
+.button:hover::after {left:calc(100% + 40px)}
+.status {
+  backdrop-filter:blur(10px);
+  background:rgba(16,40,31,.62);
+}
+
+.world-strip {
+  position:relative;
+  z-index:14;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  margin-top:-46px;
+  margin-left:8%;
+  margin-right:8%;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:14px;
+  background:rgba(17,45,34,.92);
+  backdrop-filter:blur(16px);
+  box-shadow:0 24px 60px rgba(10,33,23,.28);
+  overflow:hidden;
+}
+.world-strip article {
+  padding:22px 24px;
+  border-right:1px solid rgba(255,255,255,.1);
+}
+.world-strip article:last-child {border-right:0}
+.world-strip strong {display:block;color:#68edff;font-size:20px;margin-bottom:5px}
+.world-strip span {font-size:11px;color:#bacab4;letter-spacing:1px}
+
+@media(max-width:900px) {
+  .world-strip {grid-template-columns:repeat(2,1fr);margin-left:7%;margin-right:7%}
+  .world-strip article:nth-child(2) {border-right:0}
+  .world-strip article:nth-child(-n+2) {border-bottom:1px solid rgba(255,255,255,.1)}
+  .hero-copy h1 {letter-spacing:-4px}
+}
+@media(max-width:600px) {
+  .world-strip {grid-template-columns:1fr 1fr;margin-left:5%;margin-right:5%}
+  .world-strip article {padding:16px 12px}
+  .world-strip strong {font-size:16px}
+  .world-strip span {font-size:9px}
+  .hero-copy h1 {letter-spacing:-3px}
+}
 </style>
 </head>
 <body>
@@ -537,6 +698,13 @@ footer strong {color:#e5f4e1}
   <div class="scroll">SCROLL TO EXPLORE ↓</div>
 </section>
 
+<div class="world-strip" aria-label="BLOCKBOUND world highlights">
+  <article><strong>∞</strong><span>STREAMED WORLDS</span></article>
+  <article><strong>5</strong><span>DISCOVERABLE BIOMES</span></article>
+  <article><strong>6+</strong><span>ANIMATED CREATURES</span></article>
+  <article><strong>24/7</strong><span>WORLD CREATION</span></article>
+</div>
+
 <section class="world" id="world">
   <div class="section-label">01 / THE WORLD</div>
   <h2 class="section-title">A WORLD WITHOUT LIMITS.</h2>
@@ -593,5 +761,35 @@ footer strong {color:#e5f4e1}
   <strong>BLOCKBOUND</strong><span>Your World. Your Rules.</span>
   <span>© 2026 BLOCKBOUND · Original Project</span>
 </footer>
+<script>
+const revealTargets=document.querySelectorAll('.world-card,.creature-card,.feature,.nightmare,.world-strip');
+revealTargets.forEach(element=>element.style.opacity='0');
+if('IntersectionObserver' in window){
+  const revealObserver=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if(!entry.isIntersecting)return;
+      entry.target.style.transition='opacity .7s ease, transform .7s ease';
+      entry.target.style.opacity='1';
+      entry.target.style.transform='translateY(0)';
+      revealObserver.unobserve(entry.target);
+    });
+  },{threshold:.14});
+  revealTargets.forEach(element=>{
+    element.style.transform='translateY(24px)';
+    revealObserver.observe(element);
+  });
+}else{
+  revealTargets.forEach(element=>element.style.opacity='1');
+}
+const island=document.querySelector('.island');
+const hero=document.querySelector('.hero');
+hero?.addEventListener('mousemove',event=>{
+  if(!island||innerWidth<900)return;
+  const x=(event.clientX/innerWidth-.5)*8;
+  const y=(event.clientY/innerHeight-.5)*5;
+  island.style.marginLeft=`${x}px`;
+  island.style.marginTop=`${y}px`;
+});
+</script>
 </body>
 </html>

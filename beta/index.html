@@ -756,6 +756,8 @@ try{
     const bodyMaterial=new THREE.MeshLambertMaterial({color:palette[0]});
     const headMaterial=new THREE.MeshLambertMaterial({color:palette[1]});
     const accentMaterial=new THREE.MeshLambertMaterial({color:palette[2]});
+    accentMaterial.emissive=new THREE.Color(palette[2]);
+    accentMaterial.emissiveIntensity=type==='hostile'||type==='frost'||type==='volcanic'?.22:.08;
     const group=new THREE.Group();
     const addPart=(material,sx,sy,sz,px,py,pz)=>{
       const part=new THREE.Mesh(cubeGeometry,material);
@@ -769,6 +771,49 @@ try{
     const body=addPart(bodyMaterial,.7,.48,.58,0,.4,0);
     addPart(headMaterial,.4,.38,.38,0,.78,-.08);
     const legs=[];
+    const extras=[];
+    const hornMaterial=new THREE.MeshLambertMaterial({color:type==='frost'?0xe8fbff:type==='desert'?0xf2d693:0x2b1d23});
+    if(type==='friendly'||type==='forest'){
+      for(const side of [-1,1]){
+        const ear=addPart(accentMaterial,.08,.28,.12,side*.34,.78,-.02);
+        ear.rotation.z=side*.5;
+        extras.push(ear);
+      }
+      const tail=addPart(accentMaterial,.09,.09,.34,0,.35,.36);
+      extras.push(tail);
+    }
+    if(type==='frost'||type==='hostile'){
+      for(const side of [-1,1]){
+        const horn=addPart(hornMaterial,.09,.38,.09,side*.25,1.05,-.04);
+        horn.rotation.z=side*-.62;
+        extras.push(horn);
+      }
+      for(let i=0;i<3;i++){
+        const fin=addPart(accentMaterial,.08,.22,.16,-.32+i*.32,1.16,-.05);
+        fin.rotation.z=(i-1)*-.18;
+        extras.push(fin);
+      }
+    }
+    if(type==='desert'){
+      for(const side of [-1,1]){
+        const ear=addPart(accentMaterial,.04,.42,.28,side*.32,.72,-.05);
+        ear.rotation.z=side*.18;
+        extras.push(ear);
+      }
+      extras.push(addPart(accentMaterial,.06,.16,.48,0,.38,.42));
+    }
+    if(type==='volcanic'){
+      for(let i=0;i<5;i++){
+        const crystal=addPart(accentMaterial,.09,.22+i*.025,.09,.34-i*.17,.82+i*.08,-.05);
+        crystal.rotation.z=(i-2)*.12;
+        extras.push(crystal);
+      }
+    }
+    if(type==='forest'){
+      for(const side of [-1,1]){
+        extras.push(addPart(accentMaterial,.22,.06,.22,side*.22,.98,-.05));
+      }
+    }
     for(const side of [-1,1]){
       addPart(accentMaterial,.12,type==='friendly'||type==='forest'||type==='desert'?.3:.2,.12,side*.14,1.08,-.06);
       addPart(mobEyeMaterial,.065,.075,.035,side*.105,.8,-.275);
@@ -783,7 +828,7 @@ try{
     group.position.set(x,ground+.5,z);
     scene.add(group);
     mobs.push({
-      type,name:palette[3],group,body,legs,bodyColor:palette[0],
+      type,name:palette[3],group,body,legs,extras,bodyColor:palette[0],
       x,z,ground,chunkKey:ownerKey,targetX:x,targetZ:z,wanderTimer:Math.random()*2,health:palette[4],
       attackCooldown:Math.random(),flashTimer:0,phase:Math.random()*Math.PI*2,moving:false
     });
@@ -868,6 +913,12 @@ try{
         mob.group.scale.y=1+Math.sin(clock.elapsedTime*2+mob.phase)*.025;
       }
       if(mob.type==='desert')mob.group.rotation.z=Math.sin(clock.elapsedTime*4+mob.phase)*.035;
+      for(let extraIndex=0;extraIndex<mob.extras.length;extraIndex++){
+        const extra=mob.extras[extraIndex];
+        const flutter=Math.sin(clock.elapsedTime*(mob.type==='frost'?7:5)+mob.phase+extraIndex*.8);
+        extra.rotation.y=flutter*.09;
+        if(mob.type==='volcanic')extra.scale.y=1+.18*Math.max(0,Math.sin(clock.elapsedTime*4+extraIndex));
+      }
       if(mob.flashTimer>0){
         mob.flashTimer-=dt;
         if(mob.flashTimer<=0)mob.body.material.color.setHex(mob.bodyColor);
