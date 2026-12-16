@@ -615,7 +615,7 @@ try{
 
   const waterGeometry=new THREE.PlaneGeometry(512,512,64,64);
   const waterMaterial=new THREE.MeshPhongMaterial({
-    color:0x229fd1,transparent:true,opacity:.62,shininess:100,depthWrite:false,side:THREE.DoubleSide
+    color:0x229fd1,transparent:true,opacity:.68,shininess:140,specular:0xbcecff,depthWrite:false,side:THREE.DoubleSide
   });
   waterMaterial.onBeforeCompile=shader=>{
     shader.uniforms.uTime={value:0};
@@ -624,7 +624,7 @@ try{
       '#include <common>\nuniform float uTime;\nvarying vec3 vWaterWorldPosition;'
     ).replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nfloat waveA=sin(position.x*.08+uTime*1.2); float waveB=cos(position.y*.07-uTime); float waveC=sin((position.x+position.y)*.045+uTime*.6); transformed.z+=(waveA+waveB+waveC)*.06;'
+      '#include <begin_vertex>\nfloat waveA=sin(position.x*.08+uTime*1.25); float waveB=cos(position.y*.07-uTime*1.1); float waveC=sin((position.x+position.y)*.045+uTime*.72); float waveD=cos((position.x-position.y)*.025-uTime*.5); transformed.z+=(waveA*.9+waveB*.65+waveC*.42+waveD*.22)*.075;'
     ).replace(
       '#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvWaterWorldPosition=(modelMatrix*vec4(transformed,1.0)).xyz;'
@@ -634,7 +634,7 @@ try{
       '#include <common>\nuniform float uTime;\nvarying vec3 vWaterWorldPosition;'
     ).replace(
       '#include <color_fragment>',
-      '#include <color_fragment>\nfloat rippleA=sin(vWaterWorldPosition.x*.14+uTime*1.5); float rippleB=cos(vWaterWorldPosition.z*.18-uTime*1.2); float shimmer=sin((vWaterWorldPosition.x+vWaterWorldPosition.z)*.08+uTime*.7); diffuseColor.rgb*=0.72+0.28*(0.5+0.5*rippleA*rippleB); diffuseColor.rgb+=vec3(.02,.08,.12)*max(0.0,shimmer);'
+      '#include <color_fragment>\nfloat rippleA=sin(vWaterWorldPosition.x*.14+uTime*1.5); float rippleB=cos(vWaterWorldPosition.z*.18-uTime*1.2); float rippleC=sin((vWaterWorldPosition.x-vWaterWorldPosition.z)*.09+uTime*.9); float shimmer=sin((vWaterWorldPosition.x+vWaterWorldPosition.z)*.08+uTime*.7); float foam=smoothstep(.72,.96,rippleA*rippleB+rippleC*.38); diffuseColor.rgb*=0.66+0.34*(.5+.5*rippleA*rippleB); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.96,1.0),foam*.18); diffuseColor.rgb+=vec3(.035,.12,.16)*max(0.0,shimmer);'
     );
     waterMaterial.userData.shader=shader;
   };
@@ -821,6 +821,36 @@ try{
         extras.push(addPart(accentMaterial,.22,.06,.22,side*.22,.98,-.05));
       }
     }
+    if(type==='friendly'){
+      for(const side of [-1,1]){
+        const wing=addPart(accentMaterial,.28,.06,.32,side*.58,.55,-.02);
+        wing.rotation.z=side*.18;
+        extras.push(wing);
+      }
+    }
+    if(type==='frost'){
+      for(let i=0;i<4;i++){
+        const crystal=addPart(accentMaterial,.07,.26,.07,(i-1.5)*.16,1.28,-.03);
+        crystal.rotation.z=(i-1.5)*-.16;
+        extras.push(crystal);
+      }
+    }
+    if(type==='hostile'){
+      for(const side of [-1,1]){
+        const jaw=addPart(accentMaterial,.16,.09,.22,side*.22,.66,-.31);
+        jaw.rotation.z=side*.12;
+        extras.push(jaw);
+      }
+    }
+    if(type==='desert'){
+      extras.push(addPart(accentMaterial,.32,.18,.28,0,.58,.38));
+      extras.push(addPart(hornMaterial,.08,.42,.08,0,1.12,-.05));
+    }
+    if(type==='volcanic'){
+      for(let i=0;i<4;i++){
+        extras.push(addPart(accentMaterial,.12,.09,.34,-.27+i*.18,.38,.42));
+      }
+    }
     for(const side of [-1,1]){
       addPart(accentMaterial,.12,type==='friendly'||type==='forest'||type==='desert'?.3:.2,.12,side*.14,1.08,-.06);
       addPart(mobEyeMaterial,.065,.075,.035,side*.105,.8,-.275);
@@ -924,6 +954,9 @@ try{
         const extra=mob.extras[extraIndex];
         const flutter=Math.sin(clock.elapsedTime*(mob.type==='frost'?7:5)+mob.phase+extraIndex*.8);
         extra.rotation.y=flutter*.09;
+        if(mob.type==='friendly')extra.rotation.z+=flutter*.012;
+        if(mob.type==='hostile')extra.rotation.x=flutter*.08;
+        if(mob.type==='frost')extra.rotation.y=flutter*.16;
         if(mob.type==='volcanic')extra.scale.y=1+.18*Math.max(0,Math.sin(clock.elapsedTime*4+extraIndex));
       }
       if(mob.flashTimer>0){
